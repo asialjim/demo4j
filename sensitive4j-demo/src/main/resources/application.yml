@@ -1,0 +1,43 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: sensitive4j-demo
+
+  datasource:
+    # SQLite 文件库：库就在项目目录下，用任何 SQLite 客户端都能打开看。
+    #
+    # 不用 H2 内存库——那个库只活在 JVM 里，进程一停就没了，调试时看不到真实存储。
+    # demo 的意义就是"能看见发生了什么"，所以用文件。
+    #
+    # 想清空重来：删掉 sensitive4j-demo.db 即可。
+    url: jdbc:sqlite:sensitive4j-demo.db
+    driver-class-name: org.sqlite.JDBC
+    username: sa
+    password:
+
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema.sql
+
+
+sensitive:
+  encrypt:
+    mode: MODERN
+    keys:
+      # demo 里硬编码，只为能直接跑起来。
+      # 生产环境必须从环境变量或密钥管理注入。
+      #
+      # 这是 32 字节密钥的 Base64（ChaCha20 要求 256 bit）：
+      #   sensitive4j-demo-encryption-key-      （32 字节）
+      - mode: MODERN
+        enc-key: c2Vuc2l0aXZlNGotZGVtby1lbmNyeXB0aW9uLWtleS0=
+    blind-index-granularity: BIGRAM
+    token-length: 8
+
+logging:
+  level:
+    com.asialjim.sensitive4j: DEBUG
+    com.asialjim.demo4j: DEBUG

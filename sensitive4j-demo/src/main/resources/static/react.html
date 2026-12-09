@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>sensitive4j · React</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      font-family: -apple-system, "Segoe UI", "Noto Sans SC", sans-serif;
+      max-width: 1000px; margin: 32px auto; padding: 0 20px; line-height: 1.6;
+    }
+    h1 { font-size: 1.4em; margin-bottom: .2em; }
+    .sub { color: #888; margin-top: 0; font-size: .92em; }
+    table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: .93em; }
+    th, td { padding: 9px 11px; border-bottom: 1px solid #8883; text-align: left; }
+    th { font-weight: 600; color: #666; font-size: .88em; }
+    input { padding: 5px 8px; border: 1px solid #8886; border-radius: 5px;
+            font: inherit; font-size: .92em; background: transparent;
+            color: inherit; width: 100%; box-sizing: border-box; }
+    input.dirty { border-color: #e6a700; background: #ffcc0011; }
+    button { padding: 6px 14px; border: 1px solid #4a9eff; background: #4a9eff;
+             color: #fff; border-radius: 5px; cursor: pointer; font: inherit; font-size: .9em; }
+    button:hover { opacity: .88; }
+    .env { display: inline-block; background: #4a9eff1a; color: #4a9eff;
+           padding: 2px 9px; border-radius: 4px; font-size: .82em; margin-left: 8px; }
+    .hint { background: #4a9eff1a; border-left: 3px solid #4a9eff;
+            padding: 11px 15px; border-radius: 4px; font-size: .9em; margin: 18px 0; }
+    code { background: #8882; padding: 1px 5px; border-radius: 3px; font-size: .88em; }
+    pre { background: #8881; padding: 14px; border-radius: 6px;
+          max-height: 280px; overflow: auto; font-size: .8em; word-break: break-all; }
+    a { color: #4a9eff; }
+  </style>
+</head>
+<body>
+
+<div id="root"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18.3.1",
+    "react-dom/client": "https://esm.sh/react-dom@18.3.1/client"
+  }
+}
+</script>
+
+<script type="module">
+  import React, { useCallback, useEffect, useMemo, useState } from 'react';
+  import { createRoot } from 'react-dom/client';
+
+  // 这个适配模块 import 的是 'react'，由上面的 importmap 解析
+  const { SensitiveText, useSensitive } = await import('/lib/sensitive4j/adapters/react.js');
+
+  const FIELDS = ['name', 'mobile', 'idCard', 'nickname'];
+  const LABELS = { name: '姓名', mobile: '手机号', idCard: '身份证', nickname: '昵称' };
+
+  const h = React.createElement;
+
+  function UserRow({ user, onSaved }) {
+    const { mask } = useSensitive();
+
+    // 展示值：信封 → 掩码。后端换掩码规则时这里自动跟着变
+    const display = useMemo(() => {
+      const result = {};
+      for (const name of FIELDS)
+        result[name] = mask(user[name]) ?? '';
+      return result;
+    }, [user, mask]);
+
+    const [inputs, setInputs] = useState(display);
+
+    // 保存后 user 变了，输入框要跟着重置
+    useEffect(() => setInputs(display), [display]);
+
+    /**
+     * 提交值：没改返回原始信封，改了返回新值。
+     *
+     * 这就是 useMemo 的意义——不用在 save 里手写 if 比较
+     */
+    const payload = useMemo(() => {
+      const result = { ...user };
+      for (const name of FIELDS)
+        result[name] = inputs[name] === display[name] ? user[name] : inputs[name];
+      return result;
+    }, [user, inputs, display]);
+
+    const isDirty = useCallback(
+      name => inputs[name] !== display[name],
+      [inputs, display]
+    );
+
+    async function save() {
+      const res = await fetch(`/api/users/${user.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        alert('保存失败: ' + res.status);
+        return;
+      }
+
+      onSaved();
+    }
+
+    return h('tr', null,
+      h('td', null, user.id),
+      ...FIELDS.map(name => h('td', { key: name },
+        h('input', {
+          className: isDirty(name) ? 'dirty' : '',
+          value: inputs[name],
+          onChange: e => setInputs(prev => ({ ...prev, [name]: e.target.value }))
+        })
+      )),
+      h('td', null, h('button', { onClick: save }, '保存'))
+    );
+  }
+
+  function App() {
+    const [users, setUsers] = useState([]);
+
+    const load = useCallback(async () => {
+      setUsers(await fetch('/api/users').then(r => r.json()));
+    }, []);
+
+    useEffect(() => { load(); }, [load]);
+
+    return h('div', null,
+      h('h1', null, 'React 18', h('span', { className: 'env' }, 'SensitiveText + useMemo')),
+      h('p', { className: 'sub' }, h('a', { href: './index.html' }, '← 返回')),
+
+      h('div', { className: 'hint' },
+        '用 ', h('code', null, 'useSensitive()'), ' 拿 ', h('code', null, 'mask'),
+        '，', h('code', null, 'useMemo'), ' 派生提交值：',
+        h('b', null, '没改就是信封，改了就是新值'), '。',
+        '输入框背景变黄表示该字段被改过。'),
+
+      h('table', null,
+        h('thead', null,
+          h('tr', null,
+            h('th', { style: { width: 50 } }, 'ID'),
+            ...FIELDS.map(name => h('th', { key: name }, LABELS[name])),
+            h('th', { style: { width: 80 } })
+          )
+        ),
+        h('tbody', null,
+          users.length === 0
+            ? h('tr', null, h('td', { colSpan: 6 }, '加载中…'))
+            : users.map(u => h(UserRow, { key: u.id, user: u, onSaved: load }))
+        )
+      ),
+
+      h('h2', { style: { fontSize: '1.05em', marginTop: 36 } }, '接口原始返回'),
+      h('p', { className: 'sub' }, '敏感字段是 ', h('code', null, '_mask|MODERN|...'), ' 信封。'),
+      h('pre', null, JSON.stringify(users, null, 2))
+    );
+  }
+
+  createRoot(document.querySelector('#root')).render(h(App));
+</script>
+
+</body>
+</html>

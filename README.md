@@ -7,8 +7,9 @@
 
 ```text
 demo4j/
-├── cache4j-demo/         cache4j 的可运行示例（Caffeine 本地 + Redis 中央 + MyBatis-Flex）
-└── web4j-demo/           web4j 的三个 starter 各一个应用
+├── cache4j-demo/         cache4j：Caffeine 本地 + Redis 中央 + MyBatis-Flex
+├── web4j-demo/           web4j：三个 starter 各一个应用
+└── sensitive4j-demo/     sensitive4j：脱敏 + 加密 + 存储 + 日志 + 三种前端
 ```
 
 ## cache4j-demo
@@ -16,6 +17,28 @@ demo4j/
 见 [cache4j-spring-starter-caffeine-redis-demo](cache4j-demo/cache4j-spring-starter-caffeine-redis-demo/README.md)。
 
 需要 **Redis**（`127.0.0.1:6379`）和 **MySQL**（`localhost:3306/test`，账号 `test/password`）。
+
+## sensitive4j-demo
+
+见 [sensitive4j-demo/README.md](sensitive4j-demo/README.md)。
+
+一条数据从数据库到浏览器再回来，走完 sensitive4j 的每一层：
+
+```text
+数据库 _st:xxx  →  实体明文  →  接口 _mask 信封  →  浏览器掩码
+                                      ↓
+                                 回传信封 → 解密 → 加密写库
+```
+
+**不需要额外装数据库**——用 H2 内存库。启动后打开 <http://localhost:8080/> 有三个前端页面：
+
+| 页面 | 环境 | 表单方案 |
+|---|---|---|
+| `/vanilla.html` | 原生 JS | `maskedField` |
+| `/vue.html` | Vue 3 | `Plugin` + `computed` |
+| `/react.html` | React 18 | `Hook` + `useMemo` |
+
+三个页面做的事完全一样，只是各自的响应式手段不同。
 
 ## web4j-demo
 

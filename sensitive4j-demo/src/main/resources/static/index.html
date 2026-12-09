@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>sensitive4j 示例</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      font-family: -apple-system, "Segoe UI", "Noto Sans SC", sans-serif;
+      max-width: 900px; margin: 40px auto; padding: 0 20px; line-height: 1.7;
+    }
+    h1 { font-size: 1.6em; margin-bottom: .2em; }
+    .sub { color: #888; margin-top: 0; }
+    .cards { display: grid; gap: 16px; margin: 32px 0; }
+    .card {
+      border: 1px solid #8883; border-radius: 10px; padding: 18px 20px;
+      text-decoration: none; color: inherit; display: block; transition: border-color .15s;
+    }
+    .card:hover { border-color: #4a9eff; }
+    .card h2 { margin: 0 0 6px; font-size: 1.1em; }
+    .card p { margin: 0; color: #777; font-size: .92em; }
+    .note {
+      background: #4a9eff1a; border-left: 3px solid #4a9eff;
+      padding: 12px 16px; border-radius: 4px; font-size: .92em;
+    }
+    code { background: #8882; padding: 1px 5px; border-radius: 3px; font-size: .9em; }
+  </style>
+</head>
+<body>
+
+<h1>sensitive4j 示例</h1>
+<p class="sub">同一份数据，同一个后端，三种前端环境。</p>
+
+<div class="cards">
+  <a class="card" href="./vanilla.html">
+    <h2>原生 JS</h2>
+    <p>模板语法 <code>{{ user.mobile | mask }}</code> 与 <code>maskedField</code> 表单绑定</p>
+  </a>
+  <a class="card" href="./vue.html">
+    <h2>Vue 3</h2>
+    <p>全局属性 <code>$mask</code> 与 <code>computed</code> 派生提交值</p>
+  </a>
+  <a class="card" href="./react.html">
+    <h2>React 18</h2>
+    <p><code>SensitiveText</code> 组件与 <code>useMemo</code> 派生提交值</p>
+  </a>
+</div>
+
+<div class="note">
+  <b>三个页面做的事完全一样</b>：从 <code>/api/users</code> 拉数据，
+  敏感字段显示成 <code>138****5678</code> 这样的掩码，点编辑可以改，
+  提交时<b>没改的字段原样回传信封</b>，改过的回传新值。
+</div>
+
+<h2>看什么</h2>
+<ul>
+  <li>打开浏览器开发者工具 → Network，看接口返回的是 <code>_mask|MODERN|...</code> 信封</li>
+  <li>页面上显示的是掩码，说明前端从信封第六段取值成功</li>
+  <li>改一个字段提交，再刷新，只有改过的字段变了——没改的字段后端还原成功</li>
+  <li>后端控制台日志里也是信封，不是明文</li>
+  <li><a href="/h2-console" target="_blank">H2 控制台</a>里查 <code>demo_user</code> 表，
+      敏感列存的是 <code>_st:</code> 开头的密文</li>
+</ul>
+
+<h2>接口</h2>
+<table>
+  <tr><td><code>GET /api/users</code></td><td>列表</td></tr>
+  <tr><td><code>GET /api/users/{id}</code></td><td>详情</td></tr>
+  <tr><td><code>PUT /api/users/{id}</code></td><td>更新</td></tr>
+  <tr><td><code>GET /api/users/fuzzy-search?keyword=张</code></td><td>盲索引对照：明文查 0 条，token 查有结果</td></tr>
+  <tr><td><code>POST /api/users/reveal</code></td><td>演示信封能还原成原文（实际业务不该暴露）</td></tr>
+  <tr><td><code>GET /api/users/mask-demo?value=13812345678&amp;type=ChineseMobilePhone</code></td><td>在线脱敏</td></tr>
+</table>
+
+<script>
+  // 首次访问自动灌几条演示数据
+  fetch('/api/users')
+    .then(r => r.json())
+    .then(users => {
+      if (users.length > 0)
+        return;
+
+      const seed = [
+        { name: '张三丰', mobile: '13812345678', idCard: '110101199001011234',
+          bankCard: '6222021234561234', nickname: 'zhangsan' },
+        { name: '欧阳娜娜', mobile: '13900001111', idCard: '310101199505054321',
+          bankCard: '6217001234567890', nickname: 'ouyang' },
+        { name: '李四', mobile: '13700002222', idCard: '440301198808086666',
+          bankCard: '6228481234561234', nickname: 'lisi' }
+      ];
+
+      return Promise.all(seed.map(u =>
+        fetch('/api/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(u)
+        })
+      ));
+    })
+    .catch(e => console.error('灌数据失败', e));
+</script>
+
+</body>
+</html>

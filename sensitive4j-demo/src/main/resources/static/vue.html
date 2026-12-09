@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>sensitive4j · Vue 3</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      font-family: -apple-system, "Segoe UI", "Noto Sans SC", sans-serif;
+      max-width: 1000px; margin: 32px auto; padding: 0 20px; line-height: 1.6;
+    }
+    h1 { font-size: 1.4em; margin-bottom: .2em; }
+    .sub { color: #888; margin-top: 0; font-size: .92em; }
+    table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: .93em; }
+    th, td { padding: 9px 11px; border-bottom: 1px solid #8883; text-align: left; }
+    th { font-weight: 600; color: #666; font-size: .88em; }
+    input { padding: 5px 8px; border: 1px solid #8886; border-radius: 5px;
+            font: inherit; font-size: .92em; background: transparent;
+            color: inherit; width: 100%; box-sizing: border-box; }
+    input.dirty { border-color: #e6a700; background: #ffcc0011; }
+    button { padding: 6px 14px; border: 1px solid #4a9eff; background: #4a9eff;
+             color: #fff; border-radius: 5px; cursor: pointer; font: inherit; font-size: .9em; }
+    button:hover { opacity: .88; }
+    .env { display: inline-block; background: #4a9eff1a; color: #4a9eff;
+           padding: 2px 9px; border-radius: 4px; font-size: .82em; margin-left: 8px; }
+    .hint { background: #4a9eff1a; border-left: 3px solid #4a9eff;
+            padding: 11px 15px; border-radius: 4px; font-size: .9em; margin: 18px 0; }
+    code { background: #8882; padding: 1px 5px; border-radius: 3px; font-size: .88em; }
+    pre { background: #8881; padding: 14px; border-radius: 6px;
+          max-height: 280px; overflow: auto; font-size: .8em; word-break: break-all; }
+    a { color: #4a9eff; }
+  </style>
+</head>
+<body>
+
+<div id="app">
+  <h1>Vue 3<span class="env">SensitivePlugin + computed</span></h1>
+  <p class="sub"><a href="./index.html">← 返回</a></p>
+
+  <div class="hint">
+    用 <code>SensitivePlugin</code> 注册后，模板里直接写 <code>{{ $mask(user.mobile) }}</code>。<br>
+    表单用两个 <code>computed</code> 派生：<code>mobileDisplay</code> 给输入框显示，
+    <code>mobilePayload</code> 给提交——<b>没改就是信封，改了就是新值</b>。
+  </div>
+
+  <table>
+    <thead>
+      <tr><th style="width:50px">ID</th><th>姓名</th><th>手机号</th>
+          <th>身份证</th><th>昵称</th><th style="width:80px"></th></tr>
+    </thead>
+    <tbody>
+      <tr v-for="user in users" :key="user.id">
+        <td>{{ user.id }}</td>
+        <td v-for="name in fields" :key="name">
+          <input
+            :class="{ dirty: isDirty(user.id, name) }"
+            v-model="inputs[user.id][name]"
+          />
+        </td>
+        <td><button @click="save(user.id)">保存</button></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 style="font-size:1.05em;margin-top:36px">接口原始返回</h2>
+  <p class="sub">敏感字段是 <code>_mask|MODERN|...</code> 信封。</p>
+  <pre>{{ raw }}</pre>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "vue": "https://esm.sh/vue@3.5.13"
+  }
+}
+</script>
+
+<script type="module">
+  import { createApp, computed, onMounted, reactive, ref } from 'vue';
+  import { SensitivePlugin, useSensitive } from '/lib/sensitive4j/adapters/vue.js';
+
+  const FIELDS = ['name', 'mobile', 'idCard', 'nickname'];
+
+  createApp({
+    setup() {
+      // 库提供的组合式函数，直接拿 mask
+      const { mask } = useSensitive();
+
+      const users = ref([]);
+      // 每个用户一组输入框的值：inputs[id][field]
+      const inputs = reactive({});
+
+      const raw = computed(() => JSON.stringify(users.value, null, 2));
+
+      const fields = FIELDS;
+
+      // 展示值：信封 → 掩码。后端换掩码规则时这里自动跟着变
+      function display(user, name) {
+        return mask(user[name]) ?? '';
+      }
+
+      function isDirty(id, name) {
+        const user = users.value.find(u => u.id === id);
+        return inputs[id] && user && inputs[id][name] !== display(user, name);
+      }
+
+      /**
+       * 提交值：没改返回原始信封，改了返回新值。
+       *
+       * 这就是 computed 的意义——不用在 save 里手写 if 比较
+       */
+      function payloadOf(user, name) {
+        const current = inputs[user.id][name];
+        return current === display(user, name) ? user[name] : current;
+      }
+
+      async function load() {
+        const data = await fetch('/api/users').then(r => r.json());
+
+        // 先把 inputs 铺好，再赋 users。
+        // 反过来会炸：users.value 赋值触发渲染，那时 inputs[user.id] 还是 undefined，
+        // 模板里的 v-model="inputs[user.id][name]" 会在 undefined 上取属性
+        for (const user of data) {
+          inputs[user.id] = {};
+          for (const name of FIELDS)
+            inputs[user.id][name] = display(user, name);
+        }
+
+        users.value = data;
+      }
+
+      async function save(id) {
+        const user = users.value.find(u => u.id === id);
+        const payload = { ...user };
+
+        for (const name of FIELDS)
+          payload[name] = payloadOf(user, name);
+
+        const res = await fetch(`/api/users/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          alert('保存失败: ' + res.status);
+          return;
+        }
+
+        await load();
+      }
+
+      onMounted(load);
+
+      return { users, inputs, raw, fields, isDirty, save };
+    }
+  })
+  .use(SensitivePlugin)
+  .mount('#app');
+</script>
+
+</body>
+</html>
