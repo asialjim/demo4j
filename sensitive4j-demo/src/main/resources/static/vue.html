@@ -37,7 +37,11 @@
   <h1>Vue 3<span class="env">SensitivePlugin + computed</span></h1>
   <p class="sub"><a href="./index.html">← 返回</a></p>
 
-  <div class="hint">
+  <!--
+    v-pre：这块是说明文字，里面的 {{ }} 是示例代码不是模板。
+    不加的话 Vue 会把它当模板编译，而 user 在 setup() 里不存在，直接抛错、整页白屏。
+  -->
+  <div class="hint" v-pre>
     用 <code>SensitivePlugin</code> 注册后，模板里直接写 <code>{{ $mask(user.mobile) }}</code>。<br>
     表单用两个 <code>computed</code> 派生：<code>mobileDisplay</code> 给输入框显示，
     <code>mobilePayload</code> 给提交——<b>没改就是信封，改了就是新值</b>。
@@ -70,12 +74,21 @@
 <script type="importmap">
 {
   "imports": {
-    "vue": "https://esm.sh/vue@3.5.13"
+    "vue": "/lib/vue.esm-browser.prod.mjs"
   }
 }
 </script>
 
 <script type="module">
+  // 加载失败时给个提示，别让人对着白屏猜
+  window.addEventListener('error', e => {
+    document.querySelector('#app').innerHTML =
+      '<p style="color:#e55">加载失败：' + (e.message || e.type) + '</p>' +
+      '<p style="color:#888;font-size:.9em">' +
+      'Vue 从 /lib/vue.esm-browser.prod.mjs 加载（随应用打包，不走 CDN）。' +
+      '如果是路径问题，浏览器 Console 会有 404 或语法错误。</p>';
+  }, { once: true });
+
   import { createApp, computed, onMounted, reactive, ref } from 'vue';
   import { SensitivePlugin, useSensitive } from '/lib/sensitive4j/adapters/vue.js';
 
