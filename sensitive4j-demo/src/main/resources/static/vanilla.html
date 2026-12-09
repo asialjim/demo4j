@@ -29,6 +29,27 @@
     pre { background: #8881; padding: 14px; border-radius: 6px;
           max-height: 280px; overflow: auto; font-size: .8em; word-break: break-all; }
     a { color: #4a9eff; }
+
+    /* 实现代码的展示块 */
+    details.snippet {
+      border: 1px solid #8883; border-radius: 8px;
+      margin: 22px 0; overflow: hidden;
+    }
+    details.snippet > summary {
+      cursor: pointer; padding: 11px 16px; background: #8881;
+      font-size: .92em; font-weight: 500; user-select: none;
+    }
+    details.snippet > summary:hover { background: #8882; }
+    details.snippet > pre {
+      margin: 0; padding: 16px; background: #0d1117; color: #c9d1d9;
+      overflow-x: auto; font-size: .82em; line-height: 1.65;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    details.snippet .cmt { color: #8b949e; }
+    details.snippet .kw  { color: #ff7b72; }
+    details.snippet .str { color: #a5d6ff; }
+    details.snippet .fn  { color: #d2a8ff; }
+    /* 深色模式下 pre 不用再改，本来就是深色 */
   </style>
 </head>
 <body>
@@ -50,6 +71,29 @@
   </thead>
   <tbody id="rows"><tr><td colspan="6">加载中…</td></tr></tbody>
 </table>
+
+<details class="snippet">
+  <summary>这一页的实现代码（原生 JS）</summary>
+  <pre><code><span class="cmt">// 1. 引入</span>
+<span class="kw">import</span> { maskedField } <span class="kw">from</span> <span class="str">'/lib/sensitive4j/index.js'</span>;
+
+<span class="cmt">// 2. 每个敏感输入框绑定一次</span>
+<span class="cmt">//    它把掩码放进 input.value，同时记住原始 _mask 信封</span>
+<span class="kw">const</span> mobile = <span class="fn">maskedField</span>(
+  row.<span class="fn">querySelector</span>(<span class="str">'input[data-field="mobile"]'</span>),
+  user.mobile                          <span class="cmt">// 后端返回的信封</span>
+);
+
+<span class="cmt">// 3. 保存时取值</span>
+<span class="cmt">//    没改 → 返回原始信封（后端解密还原，字段不变）</span>
+<span class="cmt">//    改了 → 返回用户输入的新值（后端按新值更新）</span>
+<span class="kw">const</span> payload = { ...user, mobile: mobile.<span class="fn">value</span>() };
+
+<span class="cmt">// 4. 视觉反馈：改过的输入框变黄</span>
+input.<span class="fn">addEventListener</span>(<span class="str">'input'</span>, () =&gt; {
+  input.classList.<span class="fn">toggle</span>(<span class="str">'dirty'</span>, mobile.dirty);
+});</code></pre>
+</details>
 
 <h2 style="font-size:1.05em;margin-top:36px">接口原始返回</h2>
 <p class="sub">敏感字段是 <code>_mask|MODERN|...</code> 信封，不是明文。</p>

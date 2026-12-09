@@ -29,6 +29,24 @@
     pre { background: #8881; padding: 14px; border-radius: 6px;
           max-height: 280px; overflow: auto; font-size: .8em; word-break: break-all; }
     a { color: #4a9eff; }
+    details.snippet {
+      border: 1px solid #8883; border-radius: 8px;
+      margin: 22px 0; overflow: hidden;
+    }
+    details.snippet > summary {
+      cursor: pointer; padding: 11px 16px; background: #8881;
+      font-size: .92em; font-weight: 500; user-select: none;
+    }
+    details.snippet > summary:hover { background: #8882; }
+    details.snippet > pre {
+      margin: 0; padding: 16px; background: #0d1117; color: #c9d1d9;
+      overflow-x: auto; font-size: .82em; line-height: 1.65;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    details.snippet .cmt { color: #8b949e; }
+    details.snippet .kw  { color: #ff7b72; }
+    details.snippet .str { color: #a5d6ff; }
+    details.snippet .fn  { color: #d2a8ff; }
   </style>
 </head>
 <body>
@@ -149,6 +167,70 @@
             ? h('tr', null, h('td', { colSpan: 6 }, '加载中…'))
             : users.map(u => h(UserRow, { key: u.id, user: u, onSaved: load }))
         )
+      ),
+
+      h('details', { className: 'snippet' },
+        h('summary', null, '这一页的实现代码（React 18）'),
+        h('pre', null, h('code', null,
+`// ========== Hook 方式 ==========
+import { useSensitive } from '/lib/sensitive4j/adapters/react.js';
+
+function UserRow({ user, onSaved }) {
+  const { mask } = useSensitive();
+
+  // 展示值：信封 → 掩码
+  const display = useMemo(() => {
+    const r = {};
+    for (const name of FIELDS) r[name] = mask(user[name]) ?? '';
+    return r;
+  }, [user, mask]);
+
+  const [inputs, setInputs] = useState(display);
+  useEffect(() => setInputs(display), [display]);
+
+  // 提交值：没改返回信封，改了返回新值
+  const payload = useMemo(() => {
+    const r = { ...user };
+    for (const name of FIELDS)
+      r[name] = inputs[name] === display[name] ? user[name] : inputs[name];
+    return r;
+  }, [user, inputs, display]);
+
+  const isDirty = useCallback(
+    name => inputs[name] !== display[name],
+    [inputs, display]
+  );
+
+  async function save() {
+    await fetch(\`/api/users/\${user.id}\`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    onSaved();
+  }
+
+  return (
+    <tr>
+      {FIELDS.map(name => (
+        <td key={name}>
+          <input
+            className={isDirty(name) ? 'dirty' : ''}
+            value={inputs[name]}
+            onChange={e => setInputs(p => ({ ...p, [name]: e.target.value }))}
+          />
+        </td>
+      ))}
+      <td><button onClick={save}>保存</button></td>
+    </tr>
+  );
+}
+
+// ========== 组件方式（只读展示）==========
+import { SensitiveText } from '/lib/sensitive4j/adapters/react.js';
+
+<span>手机号：<SensitiveText value={user.mobile} /></span>`
+        ))
       ),
 
       h('h2', { style: { fontSize: '1.05em', marginTop: 36 } }, '接口原始返回'),

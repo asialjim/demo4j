@@ -29,6 +29,25 @@
     pre { background: #8881; padding: 14px; border-radius: 6px;
           max-height: 280px; overflow: auto; font-size: .8em; word-break: break-all; }
     a { color: #4a9eff; }
+
+    details.snippet {
+      border: 1px solid #8883; border-radius: 8px;
+      margin: 22px 0; overflow: hidden;
+    }
+    details.snippet > summary {
+      cursor: pointer; padding: 11px 16px; background: #8881;
+      font-size: .92em; font-weight: 500; user-select: none;
+    }
+    details.snippet > summary:hover { background: #8882; }
+    details.snippet > pre {
+      margin: 0; padding: 16px; background: #0d1117; color: #c9d1d9;
+      overflow-x: auto; font-size: .82em; line-height: 1.65;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    }
+    details.snippet .cmt { color: #8b949e; }
+    details.snippet .kw  { color: #ff7b72; }
+    details.snippet .str { color: #a5d6ff; }
+    details.snippet .fn  { color: #d2a8ff; }
   </style>
 </head>
 <body>
@@ -65,6 +84,58 @@
       </tr>
     </tbody>
   </table>
+
+  <details class="snippet" v-pre>
+    <summary>这一页的实现代码（Vue 3）</summary>
+    <pre><code>&lt;!-- ========== 模板（this page） ========== --&gt;
+&lt;tr v-for="user in users" :key="user.id"&gt;
+  &lt;td&gt;{{ user.id }}&lt;/td&gt;
+  &lt;td v-for="name in fields" :key="name"&gt;
+    &lt;input :class="{ dirty: isDirty(user.id, name) }"
+           v-model="inputs[user.id][name]" /&gt;
+  &lt;/td&gt;
+  &lt;td&gt;&lt;button @click="save(user.id)"&gt;保存&lt;/button&gt;&lt;/td&gt;
+&lt;/tr&gt;
+
+&lt;!-- ========== 脚本 ========== --&gt;
+import { computed, reactive, ref } from 'vue';
+import { SensitivePlugin, useSensitive }
+  from '/lib/sensitive4j/adapters/vue.js';
+
+createApp({ setup() {
+  // 库提供的组合式函数，直接拿 mask
+  const { mask } = useSensitive();
+
+  const users  = ref([]);
+  const inputs = reactive({});          // inputs[id][field]
+
+  // 展示值：信封 → 掩码。后端换掩码规则时这里跟着变
+  const display = (user, name) =&gt; mask(user[name]) ?? '';
+
+  // 提交值：没改返回信封，改了返回新值
+  function payloadOf(user, name) {
+    const current = inputs[user.id][name];
+    return current === display(user, name) ? user[name] : current;
+  }
+
+  async function load() {
+    const data = await fetch('/api/users').then(r =&gt; r.json());
+
+    // 先铺 inputs 再赋 users——反过来模板里
+    // v-model="inputs[user.id][name]" 会在 undefined 上取属性
+    for (const u of data) {
+      inputs[u.id] = {};
+      for (const n of FIELDS) inputs[u.id][n] = display(u, n);
+    }
+
+    users.value = data;
+  }
+
+  return { users, inputs, fields: FIELDS, isDirty, save, raw };
+}})
+.use(SensitivePlugin)      // 注册 $mask
+.mount('#app');</code></pre>
+  </details>
 
   <h2 style="font-size:1.05em;margin-top:36px">接口原始返回</h2>
   <p class="sub">敏感字段是 <code>_mask|MODERN|...</code> 信封。</p>
