@@ -1,0 +1,34 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: web4j-mvc-demo
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+
+web4j:
+  # 会话凭证的签名密钥。生产环境必须从外部注入（环境变量 / 密钥管理），
+  # 这里硬编码只为让 demo 能直接跑起来。
+  session:
+    secret: ZGVtby1zZXNzaW9uLXNlY3JldC0wMTIzNDU2Nzg5YWJjZGVm
+  access:
+    # 无需登录的接口。名单外的全部需要登录——web4j 没有第三档
+    permit-all:
+      - /demo/public/**
+      - /demo/auth/login
+      - /demo/auth/new-session-id
+      - /actuator/**
+    # 凭证走请求头（前后端分离风格）。改成 COOKIE 就是浏览器自动携带
+    source: header
+
+demo:
+  session:
+    ttl: PT30M
+
+logging:
+  level:
+    com.asialjim.web4j: DEBUG
+    com.asialjim.demo4j: DEBUG
