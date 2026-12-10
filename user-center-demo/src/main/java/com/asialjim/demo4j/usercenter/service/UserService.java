@@ -18,8 +18,7 @@ package com.asialjim.demo4j.usercenter.service;
 import com.asialjim.demo4j.usercenter.cache.UserCache;
 import com.asialjim.demo4j.usercenter.mapper.UserMapper;
 import com.asialjim.demo4j.usercenter.po.UserEntity;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
@@ -45,10 +44,9 @@ import java.util.List;
  *
  * <p>业务代码全程只见明文。
  */
+@Slf4j
 @Service
 public class UserService {
-
-    private static final Logger log = LoggerFactory.getLogger(UserService.class);
 
     private final UserMapper userMapper;
 

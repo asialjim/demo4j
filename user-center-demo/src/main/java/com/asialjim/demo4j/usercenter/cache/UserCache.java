@@ -17,6 +17,8 @@ package com.asialjim.demo4j.usercenter.cache;
 
 import com.asialjim.cache4j.strategy.CacheBlock;
 import com.asialjim.cache4j.strategy.LocalStrategy;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 
 /**
  * 缓存块声明 —— 用枚举把命名空间固定下来。
@@ -24,6 +26,8 @@ import com.asialjim.cache4j.strategy.LocalStrategy;
  * <p>为什么用枚举：拼错 {@code cacheNames} 是最常见的错误，而且 {@code @Cacheable} 的
  * 字符串参数编译器检查不到。枚举让"有哪些缓存块"一目了然，引用也有编译检查。
  */
+@Getter
+@AllArgsConstructor
 public enum UserCache implements CacheBlock {
 
     /**
@@ -33,9 +37,14 @@ public enum UserCache implements CacheBlock {
      * 只有少数活跃用户会被反复查，全量进本地不划算。
      */
     USER_DETAIL("uc:user:detail", "用户详情", LocalStrategy.STATIC),
+    SESSION_KEY("uc:user:session", "用户会话", LocalStrategy.NONE),
+    USER_SESSIONS_KEY("uc:user:session-key", "用户会话编号", LocalStrategy.NONE),
 
     /** 用户列表：全量查，返回集合。不进本地——集合太大且变化频繁 */
     USER_LIST("uc:user:list", "用户列表", LocalStrategy.NONE);
+
+    public static final String SESSION_KEY_STR = "uc:user:session";
+    public static final String USER_SESSIONS_KEY_STR = "uc:user:session-key";
 
     /*
      * 为什么还要单独定义 String 常量：
@@ -55,19 +64,4 @@ public enum UserCache implements CacheBlock {
     private final String namespace;
     private final String description;
     private final LocalStrategy localStrategy;
-
-    UserCache(String namespace, String description, LocalStrategy localStrategy) {
-        this.namespace = namespace;
-        this.description = description;
-        this.localStrategy = localStrategy;
-    }
-
-    @Override
-    public String getNamespace() { return namespace; }
-
-    @Override
-    public LocalStrategy getLocalStrategy() { return localStrategy; }
-
-    @Override
-    public String getDescription() { return description; }
 }
