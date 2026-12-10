@@ -1,8 +1,10 @@
 # demo4j
 
-> 三个库的**可运行示例**。每个都是 `java -jar` 就能跑起来的完整应用，不是代码片段。
+> 三个库的**可运行示例**，共四个应用。每个都是 `java -jar` 就能跑起来的完整工程，不是代码片段。
 
 示例依赖真实中间件（Redis / MySQL），和库本身的生命周期无关——所以单独放一个仓库，不混进库的构建。
+
+`demo4j` 本身是聚合工程，`mvn install` 一次构建全部。
 
 ---
 
@@ -27,7 +29,7 @@
 
 | | 版本 | 说明 |
 |---|---|---|
-| JDK | 17+ | 三个示例一致 |
+| JDK | 17+ | 四个示例一致 |
 | Maven | 3.8+ | |
 | Redis | 6+ | `cache4j-demo` 和 `web4j-demo` 都需要 |
 | MySQL | 8+ | 只有 `cache4j-demo` 需要 |
@@ -38,15 +40,37 @@ MySQL 连接：`127.0.0.1:3306`，账号 `test` / `password`，库 `test`。表�
 
 ### 装库到本地仓库
 
-三个示例依赖各自对应库的 SNAPSHOT。先装：
+示例依赖各库的 SNAPSHOT，先装上（顺序不能乱，`util4j` 被 `web4j` 依赖）：
 
 ```bash
-cd ../cache4j && mvn install -DskipTests
-cd ../web4j   && mvn install -DskipTests
+cd ../standard4j  && mvn install -DskipTests
+cd ../util4j      && mvn install -DskipTests
+cd ../cache4j     && mvn install -DskipTests
 cd ../sensitive4j && mvn install -DskipTests
+cd ../web4j       && mvn install -DskipTests
 ```
 
 如果 `~/.m2` 不可写，加 `-Dmaven.repo.local=<可写目录>`，示例构建时也要带同一参数。
+
+根目录那个 `install.sh` 就是干这件事的本地脚本（没纳入版本控制，纯图方便）。
+
+### 一次构建全部
+
+`demo4j` 是聚合工程，根 pom 统一了 Java 版本、Boot 版本和各库 SNAPSHOT 版本：
+
+```bash
+mvn install -DskipTests
+```
+
+编译不需要 MySQL / Redis 就绪——它们只在**运行时**被连接。
+
+想只构建一个：
+
+```bash
+mvn -pl user-center-demo -am install -DskipTests
+```
+
+`-am` 不能省：`-pl` 单独构建时不带兄弟模块，缺的依赖要能从本地仓库解析到才行。
 
 ### 跑起来
 
@@ -64,6 +88,16 @@ mvn -pl web4j-shiro-demo    -am spring-boot:run     # 8083
 # sensitive4j-demo（不需要中间件）
 cd sensitive4j-demo
 mvn spring-boot:run
+
+# user-center-demo（需要 Redis + MySQL，端口 8084）
+cd user-center-demo
+mvn spring-boot:run
+```
+
+也可以从根目录直接指定模块：
+
+```bash
+mvn -pl user-center-demo -am spring-boot:run -Dmaven.repo.local=<可写目录>
 ```
 
 ---
@@ -208,7 +242,7 @@ curl -G --data-urlencode 'keyword=三丰' \
 
 | 文档 | 内容 |
 |---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 三个示例的组织方式、为什么分开、依赖管理 |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 四个示例的组织方式、为什么做聚合、依赖管理 |
 
 各示例的详细说明在各自的 README 里。
 

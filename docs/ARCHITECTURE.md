@@ -27,7 +27,8 @@
 ## 目录结构
 
 ```text
-demo4j/
+demo4j/                          packaging=pom，四个 demo 的父工程
+├── pom.xml
 ├── user-center-demo/            三库整合（cache4j + sensitive4j + web4j）
 ├── cache4j-demo/
 │   └── cache4j-spring-starter-caffeine-redis-demo/     Spring Boot 应用
@@ -42,17 +43,44 @@ demo4j/
         └── resources/static/      三个前端页面 + 库文件
 ```
 
-**每个示例是独立的 Maven 工程**，有自己的 `pom.xml` 和 `spring-boot-starter-parent`。`demo4j/` 本身**不是聚合工程**——没有根 `pom.xml`。
+`demo4j/` 是**聚合工程**：根 `pom.xml` 继承 `spring-boot-starter-parent`，四个 demo 以它为 parent。
 
-### 为什么不做聚合
+```text
+demo4j/                          packaging=pom
+├── pom.xml                      统一 Java 版本、Boot 版本、各库 SNAPSHOT 版本
+├── cache4j-demo/                parent=demo4j
+├── web4j-demo/                  parent=demo4j
+├── sensitive4j-demo/            parent=demo4j
+└── user-center-demo/            parent=demo4j
+```
 
-聚合工程意味着：
+根 pom 里统一的东西：
 
-- `mvn install` 要构建全部示例（包括需要 Redis/MySQL 的）
-- 版本要统一（`cache4j-demo` 想用 Boot 4.x，`web4j-demo` 想用 3.x 就做不到）
-- 一个示例的构建失败阻塞其他示例
+```xml
+<java.version>17</java.version>
+<cache4j.version>1.0.0-SNAPSHOT</cache4j.version>
+<standard4j.version>1.0.0-SNAPSHOT</standard4j.version>
+```
 
-独立工程让每个示例自己决定 Spring Boot 版本、依赖、构建方式。
+### 为什么做聚合
+
+**① 一次构建全部。** 不用挨个目录 `cd` 进去跑：
+
+```bash
+cd demo4j && mvn install -DskipTests
+```
+
+**② 版本只改一处。** 四个 demo 引的 `cache4j` / `sensitive4j` / `web4j` SNAPSHOT 版本写在根 pom 的 `<properties>` 里，升级时不用逐个改。
+
+**③ 构建顺序由 Maven 排。** `web4j-demo-common` 被三个应用依赖，聚合工程里 Maven 自己保证先构建它。
+
+### 代价
+
+聚合意味着**共享 Spring Boot 版本**——某个 demo 想单独用别的版本就做不到。
+
+当前四个 demo 都跑在 Boot 4.2.0 上，没有这个需求；真出现了再拆分（把它的 `<parent>` 换回 `spring-boot-starter-parent` 即可，其他 demo 不受影响）。
+
+另一个代价：`mvn install` 会构建全部 demo。`-DskipTests` 只跳过测试，**不跳过编译**——但四个 demo 都只是 Spring Boot 应用，编译不需要 MySQL / Redis 就绪。
 
 ## 四个示例
 
@@ -85,13 +113,16 @@ demo4j/
 
 ## 依赖管理
 
-三个示例都依赖对应库的 SNAPSHOT：
+四个示例依赖的库 SNAPSHOT（版本统一在根 pom 的 `<properties>` 里）：
 
 ```text
 cache4j-demo      →  cache4j 1.0.0-SNAPSHOT
 web4j-demo        →  web4j 1.0.0-SNAPSHOT
 sensitive4j-demo  →  sensitive4j 1.0.0-SNAPSHOT
+user-center-demo  →  cache4j + sensitive4j + web4j 三者都用
 ```
+
+`user-center-demo` 是唯一同时依赖三个库的示例——它要验证的正是「三者交界处」。
 
 **必须先 `mvn install` 对应的库**，否则示例构建失败（找不到 SNAPSHOT）。
 
