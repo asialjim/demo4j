@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright 2014-2026 <a href="mailto:asialjim@hotmail.com">Asial Jim</a>
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.0</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.asialjim.demo4j</groupId>
+    <artifactId>user-center-demo</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <name>AsialJim::Demo4J::UserCenter</name>
+    <description>大而全：cache4j 两层缓存 + sensitive4j 脱敏加密 + web4j 安全认证</description>
+
+    <properties>
+        <java.version>17</java.version>
+        <standard4j.version>1.0.0-SNAPSHOT</standard4j.version>
+        <util4j.version>1.0.0-SNAPSHOT</util4j.version>
+        <cache4j.version>1.0.0-SNAPSHOT</cache4j.version>
+        <sensitive4j.version>1.0.0-SNAPSHOT</sensitive4j.version>
+        <web4j.version>1.0.0-SNAPSHOT</web4j.version>
+        <mybatis.version>3.5.19</mybatis.version>
+        <mybatis-spring.version>3.0.4</mybatis-spring.version>
+    </properties>
+
+    <dependencies>
+        <!-- ========== Web ========== -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!--
+          web4j 安全认证：带 spring-boot-starter-security。
+          提供 SessionToken 认证、CSRF 校验、Web4jAuthenticationFilter。
+        -->
+        <dependency>
+            <groupId>com.asialjim.web4j</groupId>
+            <artifactId>web4j-spring-security-starter</artifactId>
+            <version>${web4j.version}</version>
+        </dependency>
+
+        <!-- ========== 缓存 ========== -->
+        <dependency>
+            <groupId>com.asialjim.cache4j</groupId>
+            <artifactId>cache4j-spring-starter-caffeine-redis</artifactId>
+            <version>${cache4j.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
+        <!-- ========== 敏感数据 ========== -->
+        <dependency>
+            <groupId>com.asialjim.sensitive4j</groupId>
+            <artifactId>sensitive4j-spring</artifactId>
+            <version>${sensitive4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.asialjim.sensitive4j</groupId>
+            <artifactId>sensitive4j-mybatis</artifactId>
+            <version>${sensitive4j.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.asialjim.sensitive4j</groupId>
+            <artifactId>sensitive4j-log</artifactId>
+            <version>${sensitive4j.version}</version>
+        </dependency>
+
+        <!-- ========== 持久化 ========== -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.mybatis</groupId>
+            <artifactId>mybatis</artifactId>
+            <version>${mybatis.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.mybatis</groupId>
+            <artifactId>mybatis-spring</artifactId>
+            <version>${mybatis-spring.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+
+            <!--
+              smart-doc：从 Javadoc + Spring 注解生成 API 文档，不需要在代码上加任何文档注解。
+
+              用法：
+                mvn smart-doc:html      → target/smart-doc/api.html（离线可看）
+                mvn smart-doc:openapi   → target/smart-doc/openapi.json（可导入 Postman / Apifox）
+                mvn smart-doc:markdown  → target/smart-doc/api.md
+
+              生成物不进 git（target/ 已忽略）。
+            -->
+            <plugin>
+                <groupId>com.ly.smart-doc</groupId>
+                <artifactId>smart-doc-maven-plugin</artifactId>
+                <version>3.0.4</version>
+                <configuration>
+                    <configFile>./src/main/resources/smart-doc.json</configFile>
+                    <projectName>user-center-demo</projectName>
+                    <!-- 不把 smart-doc 自己的依赖打进 libs，避免污染产物 -->
+                    <excludes>
+                        <exclude>com.ly.smart-doc:smart-doc</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+
+            <!--
+              把 smart-doc 的产物拷进 static/smart-doc，这样应用起来后
+              /smart-doc/debug-all.html 就能直接打开，不用手动去找 target 目录。
+
+              绑定在 prepare-package：smart-doc 生成在前，拷贝在后。
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>copy-smart-doc</id>
+                        <phase>prepare-package</phase>
+                        <goals><goal>copy-resources</goal></goals>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}/static/smart-doc</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${project.build.directory}/smart-doc</directory>
+                                    <filtering>false</filtering>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

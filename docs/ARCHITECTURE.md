@@ -28,6 +28,7 @@
 
 ```text
 demo4j/
+├── user-center-demo/            三库整合（cache4j + sensitive4j + web4j）
 ├── cache4j-demo/
 │   └── cache4j-spring-starter-caffeine-redis-demo/     Spring Boot 应用
 ├── web4j-demo/
@@ -53,7 +54,7 @@ demo4j/
 
 独立工程让每个示例自己决定 Spring Boot 版本、依赖、构建方式。
 
-## 三个示例的共同约定
+## 四个示例
 
 ### 都是 Spring Boot 应用
 
@@ -75,6 +76,7 @@ demo4j/
 
 | 示例 | 中间件 | 理由 |
 |---|---|---|
+| `user-center-demo` | Redis + MySQL | 三个库整合，`cache4j` 和 `web4j` 都要 Redis，脱敏要 MySQL |
 | `cache4j-demo` | Redis + MySQL | 缓存库必须有 Redis；MySQL 演示真实的读库场景 |
 | `web4j-demo` | Redis | `SessionStore` 的 Redis 实现，演示真实的多实例场景 |
 | `sensitive4j-demo` | 无（SQLite 文件） | 库文件能直接用客户端打开看密文，比内存库更有说服力 |

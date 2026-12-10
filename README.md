@@ -6,15 +6,18 @@
 
 ---
 
-## 三个示例
+## 四个示例
 
 | 示例 | 演示什么 | 前置依赖 | 端口 |
 |---|---|---|---|
+| [`user-center-demo`](user-center-demo/) | **三者整合**：cache4j + sensitive4j + web4j-security | Redis、MySQL | 8084 |
 | [`cache4j-demo`](cache4j-demo/) | 两层缓存：Caffeine 本地 + Redis 中央 + MyBatis-Flex | Redis、MySQL | 8080 |
 | [`web4j-demo`](web4j-demo/) | 三个 starter 各跑一个应用：MVC / Security / Shiro | Redis | 8081/8082/8083 |
 | [`sensitive4j-demo`](sensitive4j-demo/) | 脱敏 + 加密 + 存储加密 + 日志 + 三种前端 | 无（SQLite 文件） | 8080 |
 
-> ⚠️ `cache4j-demo` 和 `sensitive4j-demo` 都用 8080，**不要同时启动**。要同时跑就改其中一个的 `server.port`。
+前三个是**单点深入**，`user-center-demo` 是**组合验证**——重点在它们的交界处。
+
+> ⚠️ `cache4j-demo` 和 `sensitive4j-demo` 都用 8080，**不要同时启动**。`user-center-demo` 用 8084，可以和它们共存。
 
 ---
 
@@ -64,6 +67,32 @@ mvn spring-boot:run
 ```
 
 ---
+
+## user-center-demo
+
+一个应用里同时用三个库：`cache4j` 两层缓存 + `sensitive4j` 脱敏加密 + `web4j` 安全认证。
+
+**最值得看的是"三层各存什么"**：
+
+| 位置 | 敏感字段形态 | 为什么 |
+|---|---|---|
+| MySQL | `_st:AQHn_mc5ktnmQyVi...` | 纯密文，存储侧不需要展示 |
+| Redis（中央缓存） | `_mask\|MODERN\|...\|138****5678` | 信封含掩码，缓存是为了快速展示 |
+| 本地缓存 | 明文对象 | 进程内、不经网络 |
+| 接口响应 | `_mask\|MODERN\|...\|138****5678` | 前端取第六段展示 |
+
+中央缓存用 `_mask` 而不是 `_st:` 是刻意选择——`_st:` 没有掩码段，读出来还要再解密一次才能用。
+
+实现上靠 `RedisTemplate.getValueSerializer()` 挂一个带 `SensitiveModule` 的 Jackson：
+
+```java
+GenericJacksonJsonRedisSerializer.builder()
+    .customize(b -> b.addModule(new SensitiveModule(encryptionContext)))
+    .enableUnsafeDefaultTyping()
+    .build();
+```
+
+详细说明见 [user-center-demo/README](user-center-demo/README.md)。
 
 ## cache4j-demo
 

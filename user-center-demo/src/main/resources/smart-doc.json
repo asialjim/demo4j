@@ -1,0 +1,54 @@
+{
+  "serverUrl": "http://localhost:8084",
+  "isStrict": false,
+  "allInOne": true,
+  "outPath": "target/smart-doc",
+  "createDebugPage": true,
+  "projectName": "user-center-demo",
+  "packageFilters": "com.asialjim.demo4j.usercenter.web.*",
+  "requestHeaders": [
+    {
+      "name": "x-web4j-token",
+      "type": "string",
+      "desc": "会话令牌。登录后从 /api/auth/login 的 data.token 取（source=header 时）；source=cookie 时改放 Cookie",
+      "required": false,
+      "since": "-"
+    },
+    {
+      "name": "x-web4j-csrf",
+      "type": "string",
+      "desc": "CSRF 令牌。只有写操作（POST/PUT/DELETE）需要；读操作可以不带",
+      "required": false,
+      "since": "-"
+    }
+  ],
+  "responseBodyAdvice": {
+    "className": "com.asialjim.standard4j.result.Result"
+  },
+  "customResponseFields": [
+    {
+      "name": "success",
+      "desc": "是否成功",
+      "ownerClassName": "com.asialjim.standard4j.result.Result",
+      "type": "boolean"
+    },
+    {
+      "name": "status",
+      "desc": "HTTP 状态码。业务失败时也反映在这里（401/403/404/409/422/500）",
+      "ownerClassName": "com.asialjim.standard4j.result.Result",
+      "type": "int"
+    },
+    {
+      "name": "code",
+      "desc": "业务码。成功为 \"0\"；失败为错误码，如 W4J.SESSION.LOGIN.REQUIRED、UC.AUTH.BAD_CREDENTIALS",
+      "ownerClassName": "com.asialjim.standard4j.result.Result",
+      "type": "string"
+    },
+    {
+      "name": "message",
+      "desc": "提示信息，可直接展示给用户",
+      "ownerClassName": "com.asialjim.standard4j.result.Result",
+      "type": "string"
+    }
+  ]
+}

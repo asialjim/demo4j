@@ -1,0 +1,97 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: user-center-demo
+
+  autoconfigure:
+    exclude:
+      # web4j 的认证走 Web4jAuthenticationFilter（SessionToken + SessionStore），
+      # 不用 UserDetailsService。但 web4j-spring-security-starter 传递引入了
+      # spring-boot-starter-security，于是 Spring Boot 会建一个内存用户
+      # user + 随机密码，并在启动时 WARN 打印——纯噪音。
+      #
+      # 用注解 @SpringBootApplication(exclude=...) 没生效（实测仍打印），
+      # 改在配置里排除；这里对所有启动方式（jar / IDE / spring-boot:run）都有效。
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/test?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&characterEncoding=utf8
+    username: test
+    password: password
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/schema.sql
+      # 每次启动重建表，方便反复演示
+      continue-on-error: false
+
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      # 无密码。生产环境必须设密码并从环境变量注入
+      timeout: 3s
+
+# ========== sensitive4j ==========
+sensitive:
+  encrypt:
+    mode: MODERN
+    # 盲索引分词粒度：BIGRAM = 双字。中文双字组合已足够区分，token 数量增长可控
+    blind-index-granularity: BIGRAM
+    token-length: 8
+    keys:
+      - mode: MODERN
+        # 32 字节 Base64。生产环境必须从 KMS / 环境变量注入，不能提交到仓库
+        enc-key: dXNlci1jZW50ZXItZGVtby1lbmNyeXB0LWtleS0zMmI=
+
+# ========== cache4j ==========
+#
+# 这里没有 cache4j 的配置项——cache4j 不读配置文件。
+#
+# 缓存参数（本地容量、TTL、对账间隔、热度阈值、failOpen……共 36 项）全部来自
+# 数据库的 cache_strategy 表，由 DatabaseCacheStrategyDataSource 读取。
+# 见 config/Cache4jConfig.java 与 strategy/DatabaseCacheStrategyDataSource.java。
+#
+# 表里没有某个 namespace、或 enabled=0、或某列是 NULL 时，回落到 CacheBlock 枚举
+# 声明的默认策略（cache/UserCache.java）。
+
+# ========== web4j ==========
+#
+# 注意：不用自己写 SecurityFilterChain——web4j-spring-security-starter 已经装配了
+# 完整的过滤链（STATELESS 会话、关闭自带 CSRF、插入 Web4jAuthenticationFilter），
+# 只需要在这里用 permit-all 声明免认证路径，越具体越靠前。
+web4j:
+  internal:
+    # 内部调用签名密钥：必须 Base64（web4j 会解码后用作 HMAC key）
+    secret: dXNlci1jZW50ZXItZGVtby1pbnRlcm5hbC1zZWNyZXQzMg==
+
+  session:
+    csrf-key: x-web4j-csrf
+    token-key: x-web4j-token
+    secret: dXNlci1jZW50ZXItZGVtby1pbnRlcm5hbC1zZWNyZXQzMg==
+  access:
+    source: cookie
+    permit-all:
+      - /api/auth/login
+      - /api/public/**
+      - /actuator/**
+      - /
+      - /index.html
+      - /favicon.ico
+      # 静态资源：sensitive4j-js 库文件、smart-doc 生成的 API 文档
+      - /lib/**
+      - /smart-doc/**
+
+logging:
+  level:
+    root: WARN
+    com.asialjim: DEBUG
+    com.asialjim.demo4j: DEBUG
+    # 想看 MyBatis 的 SQL 打开这两行
+    # com.asialjim.demo4j.usercenter.mapper: DEBUG
