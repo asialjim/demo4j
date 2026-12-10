@@ -21,20 +21,16 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
-        <relativePath/>
+        <groupId>com.asialjim.demo4j</groupId>
+        <artifactId>demo4j</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
     </parent>
 
-    <groupId>com.asialjim.demo4j</groupId>
     <artifactId>user-center-demo</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
     <name>AsialJim::Demo4J::UserCenter</name>
     <description>大而全：cache4j 两层缓存 + sensitive4j 脱敏加密 + web4j 安全认证</description>
 
     <properties>
-        <java.version>17</java.version>
         <standard4j.version>1.0.0-SNAPSHOT</standard4j.version>
         <util4j.version>1.0.0-SNAPSHOT</util4j.version>
         <cache4j.version>1.0.0-SNAPSHOT</cache4j.version>
@@ -45,7 +41,9 @@
     </properties>
 
     <dependencies>
+
         <!-- ========== Web ========== -->
+        <!--suppress VulnerableLibrariesLocal -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -68,6 +66,7 @@
             <version>${cache4j.version}</version>
         </dependency>
 
+        <!--suppress VulnerableLibrariesLocal -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
@@ -156,7 +155,9 @@
                     <execution>
                         <id>copy-smart-doc</id>
                         <phase>prepare-package</phase>
-                        <goals><goal>copy-resources</goal></goals>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
                         <configuration>
                             <outputDirectory>${project.build.outputDirectory}/static/smart-doc</outputDirectory>
                             <resources>

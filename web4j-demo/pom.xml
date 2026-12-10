@@ -21,15 +21,12 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
-        <relativePath/>
+        <groupId>com.asialjim.demo4j</groupId>
+        <artifactId>demo4j</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
     </parent>
 
-    <groupId>com.asialjim.demo4j</groupId>
     <artifactId>web4j-demo</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>AsialJim::Demo4J::Web4J</name>
     <description>web4j 的可运行示例：三个 starter 各一个应用</description>
@@ -42,7 +39,6 @@
     </modules>
 
     <properties>
-        <java.version>17</java.version>
         <web4j.version>1.0.0-SNAPSHOT</web4j.version>
         <standard4j.version>1.0.0-SNAPSHOT</standard4j.version>
         <util4j.version>1.0.0-SNAPSHOT</util4j.version>
@@ -93,4 +89,6 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
+
+
 </project>

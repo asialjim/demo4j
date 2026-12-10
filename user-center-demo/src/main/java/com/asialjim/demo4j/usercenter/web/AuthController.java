@@ -109,9 +109,11 @@ public class AuthController {
             cookieStr[i] = cookies.get(i).toString();
         }
 
+        // 登录成功是 200 —— 这里曾经误写成 BAD_CREDENTIALS.getStatus()（401），
+        // 导致"登录成功但响应码是 401"，前端拿不到 data 里的 token
         return ResponseEntity
-                .status(BAD_CREDENTIALS.getStatus())
-                .header(HttpHeaders.SET_COOKIE,cookieStr)
+                .status(HttpStatus.OK)
+                .header(HttpHeaders.SET_COOKIE, cookieStr)
                 .body(Result.ok(token));
     }
 

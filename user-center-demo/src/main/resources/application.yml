@@ -5,17 +5,6 @@ spring:
   application:
     name: user-center-demo
 
-  autoconfigure:
-    exclude:
-      # web4j 的认证走 Web4jAuthenticationFilter（SessionToken + SessionStore），
-      # 不用 UserDetailsService。但 web4j-spring-security-starter 传递引入了
-      # spring-boot-starter-security，于是 Spring Boot 会建一个内存用户
-      # user + 随机密码，并在启动时 WARN 打印——纯噪音。
-      #
-      # 用注解 @SpringBootApplication(exclude=...) 没生效（实测仍打印），
-      # 改在配置里排除；这里对所有启动方式（jar / IDE / spring-boot:run）都有效。
-      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
-
   datasource:
     url: jdbc:mysql://localhost:3306/test?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&characterEncoding=utf8
     username: test

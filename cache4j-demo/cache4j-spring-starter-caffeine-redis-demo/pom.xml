@@ -10,7 +10,7 @@
     </parent>
 
     <artifactId>cache4j-spring-starter-caffeine-redis-demo</artifactId>
-    <name>AsialJim::Cache4j::Spring::Starter::Caffeine::Redis::Demo</name>
+    <name>AsialJim::Demo4J::Cache4J::Caffeine::Redis</name>
 
     <properties>
         <!-- 属性名带 demo. 前缀：避免与 spring-boot-dependencies 里的同名属性冲突 -->
