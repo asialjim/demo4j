@@ -1,170 +1,186 @@
 # demo4j
 
-各个 `*4j` 库的**可运行示例**。
+> 三个库的**可运行示例**。每个都是 `java -jar` 就能跑起来的完整应用，不是代码片段。
 
-本仓库只是目录，不是聚合工程——每个 `*-demo` 目录下有自己独立的 `pom.xml`，
-各自管各自的依赖与构建。
+示例依赖真实中间件（Redis / MySQL），和库本身的生命周期无关——所以单独放一个仓库，不混进库的构建。
 
-```text
-demo4j/
-├── cache4j-demo/         cache4j：Caffeine 本地 + Redis 中央 + MyBatis-Flex
-├── web4j-demo/           web4j：三个 starter 各一个应用
-└── sensitive4j-demo/     sensitive4j：脱敏 + 加密 + 存储 + 日志 + 三种前端
-```
+---
 
-## cache4j-demo
+## 三个示例
 
-见 [cache4j-spring-starter-caffeine-redis-demo](cache4j-demo/cache4j-spring-starter-caffeine-redis-demo/README.md)。
+| 示例 | 演示什么 | 前置依赖 | 端口 |
+|---|---|---|---|
+| [`cache4j-demo`](cache4j-demo/) | 两层缓存：Caffeine 本地 + Redis 中央 + MyBatis-Flex | Redis、MySQL | 8080 |
+| [`web4j-demo`](web4j-demo/) | 三个 starter 各跑一个应用：MVC / Security / Shiro | Redis | 8081/8082/8083 |
+| [`sensitive4j-demo`](sensitive4j-demo/) | 脱敏 + 加密 + 存储加密 + 日志 + 三种前端 | 无（SQLite 文件） | 8080 |
 
-需要 **Redis**（`127.0.0.1:6379`）和 **MySQL**（`localhost:3306/test`，账号 `test/password`）。
+> ⚠️ `cache4j-demo` 和 `sensitive4j-demo` 都用 8080，**不要同时启动**。要同时跑就改其中一个的 `server.port`。
 
-## sensitive4j-demo
+---
 
-见 [sensitive4j-demo/README.md](sensitive4j-demo/README.md)。
-
-一条数据从数据库到浏览器再回来，走完 sensitive4j 的每一层：
-
-```text
-数据库 _st:xxx  →  实体明文  →  接口 _mask 信封  →  浏览器掩码
-                                      ↓
-                                 回传信封 → 解密 → 加密写库
-```
-
-**不需要额外装数据库**——用 H2 内存库。启动后打开 <http://localhost:8080/> 有三个前端页面：
-
-| 页面 | 环境 | 表单方案 |
-|---|---|---|
-| `/vanilla.html` | 原生 JS | `maskedField` |
-| `/vue.html` | Vue 3 | `Plugin` + `computed` |
-| `/react.html` | React 18 | `Hook` + `useMemo` |
-
-三个页面做的事完全一样，只是各自的响应式手段不同。
-
-## web4j-demo
-
-三个应用共用一套业务接口（`web4j-demo-common`），只在**认证方式**上不同。
-三者的外部行为完全一致——同样的请求，同样的响应。
-
-| 模块 | 端口 | 认证由谁做 |
-|---|---|---|
-| `web4j-mvc-demo` | 8081 | web4j 自己的 `Web4jAuthFilter` |
-| `web4j-security-demo` | 8082 | Spring Security 的过滤链 |
-| `web4j-shiro-demo` | 8083 | Shiro 的过滤链 |
+## 快速开始
 
 ### 前置条件
 
-**Redis**，`127.0.0.1:6379`，无密码。三个应用共用同一台实例存会话。
+| | 版本 | 说明 |
+|---|---|---|
+| JDK | 17+ | 三个示例一致 |
+| Maven | 3.8+ | |
+| Redis | 6+ | `cache4j-demo` 和 `web4j-demo` 都需要 |
+| MySQL | 8+ | 只有 `cache4j-demo` 需要 |
+
+`sensitive4j-demo` 用 SQLite 文件库，**不需要装任何中间件**。
+
+MySQL 连接：`127.0.0.1:3306`，账号 `test` / `password`，库 `test`。表结构在 `src/main/resources/db/schema.sql`，首次启动自动建表。
+
+### 装库到本地仓库
+
+三个示例依赖各自对应库的 SNAPSHOT。先装：
 
 ```bash
-redis-cli -h 127.0.0.1 -p 6379 ping     # 期望 PONG
+cd ../cache4j && mvn install -DskipTests
+cd ../web4j   && mvn install -DskipTests
+cd ../sensitive4j && mvn install -DskipTests
 ```
 
-会话存储用 Redis 是为了演示"多副本共享会话"这个真实需求。web4j 本身不提供
-`SessionStore` 实现——`SessionStore` 存哪是部署决定。
+如果 `~/.m2` 不可写，加 `-Dmaven.repo.local=<可写目录>`，示例构建时也要带同一参数。
 
-### 构建与启动
+### 跑起来
 
 ```bash
-cd demo4j/web4j-demo
+# cache4j-demo（需要 Redis + MySQL，端口 8080）
+cd cache4j-demo/cache4j-spring-starter-caffeine-redis-demo
+mvn spring-boot:run
 
-# 先把 web4j 装进本地仓库
-cd ../../web4j && mvn -Dmaven.repo.local=<可写仓库> install -DskipTests
-cd ../demo4j/web4j-demo
+# web4j-demo（三个应用，可以都跑）
+cd web4j-demo
+mvn -pl web4j-mvc-demo      -am spring-boot:run     # 8081
+mvn -pl web4j-security-demo -am spring-boot:run     # 8082
+mvn -pl web4j-shiro-demo    -am spring-boot:run     # 8083
 
-mvn -Dmaven.repo.local=<可写仓库> clean package -DskipTests
-
-# 三个都启动
-java -jar web4j-mvc-demo/target/web4j-mvc-demo-1.0.0-SNAPSHOT.jar
-java -jar web4j-security-demo/target/web4j-security-demo-1.0.0-SNAPSHOT.jar
-java -jar web4j-shiro-demo/target/web4j-shiro-demo-1.0.0-SNAPSHOT.jar
+# sensitive4j-demo（不需要中间件）
+cd sensitive4j-demo
+mvn spring-boot:run
 ```
 
-本机 `~/.m2` 只读，必须指定可写的本地仓库。
+---
 
-### 接口清单
+## cache4j-demo
 
-三个应用的路径完全一致，把端口换掉即可。
+两层缓存的完整链路。Caffeine 做本地副本、Redis 做中央、MyBatis-Flex 做数据源。
 
-```text
-GET  /demo/public/hello        公开，无需登录
-POST /demo/auth/login          登录，返回 token 与 csrf
-POST /demo/auth/logout         登出
-GET  /demo/auth/new-session-id 生成随机会话编号
-GET  /demo/me                  需要登录，返回当前会话
-GET  /demo/page/items          分页查询
-GET  /demo/page/raw            验证 @IgnoreWrapResult（返回裸字符串）
-GET  /demo/boom/business       业务异常（422）
-GET  /demo/boom/system         系统异常（503）
-GET  /demo/boom/unmapped       未映射异常（500）
-GET  /demo/boom/error          Error（503）
-```
+**能观察到什么**：
+
+- 热点 key 才进本地（`DYNAMIC` 策略）
+- 改一个 key，其他节点的本地副本按版本失效
+- 请求合并：同一 key 的并发回源只执行一次
+- 负副本：不存在的 key 也不重复查库
+
+启动后访问 <http://localhost:8080/>，按页面提示操作。
+
+详细说明见 [cache4j-demo/README](cache4j-demo/cache4j-spring-starter-caffeine-redis-demo/README.md)。
+
+---
+
+## web4j-demo
+
+三个应用演示三种安全框架选型。**代码几乎一样，只有依赖和配置不同**——这是 `web4j` 的关键设计：换安全框架不改业务代码。
+
+### 三者差异
+
+| 应用 | 依赖 | 认证方式 |
+|---|---|---|
+| `web4j-mvc-demo` | 只引 `web4j-spring-mvc-starter` | `Web4jAuthFilter`（不接安全框架） |
+| `web4j-security-demo` | 只引 `web4j-spring-security-starter` | Spring Security `FilterChain` |
+| `web4j-shiro-demo` | 只引 `web4j-spring-shiro-starter` | Shiro `Realm` |
 
 ### 走一遍
 
 ```bash
-B=http://localhost:8081
-
 # 公开接口，直接返回
-curl $B/demo/public/hello
+curl http://localhost:8081/api/public/hello
 
 # 需要登录但没有凭证 → 401
-curl $B/demo/me
+curl -i http://localhost:8081/api/users/me
 
 # 登录
-LOGIN=$(curl -s -X POST $B/demo/auth/login \
-    -H 'Content-Type: application/json' \
-    -d '{"username":"alice","roles":["ADMIN"]}')
-echo $LOGIN
-
-TOKEN=$(echo $LOGIN | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['token'])")
-CSRF=$(echo $LOGIN  | python3 -c "import sys,json;print(json.load(sys.stdin)['data']['csrf'])")
+curl -s -X POST http://localhost:8081/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"admin"}' | tee /tmp/login.json
 
 # 带凭证访问
-curl -H "x-web4j-token: $TOKEN" $B/demo/me
-
-# 分页
-curl -H "x-web4j-token: $TOKEN" "$B/demo/page/items?page=2&size=5"
+TOKEN=$(python3 -c 'import json;print(json.load(open("/tmp/login.json"))["data"]["token"])')
+curl -s -H "x-web4j-token: $TOKEN" http://localhost:8081/api/users/me
 
 # 写方法要 CSRF，缺了是 403
-curl -X POST -H "x-web4j-token: $TOKEN" \
-    -H 'Content-Type: application/json' \
-    -d "{\"token\":\"$TOKEN\",\"csrf\":\"$CSRF\"}" \
-    $B/demo/auth/logout
+CSRF=$(python3 -c 'import json;print(json.load(open("/tmp/login.json"))["data"]["csrf"])')
+curl -s -X POST http://localhost:8081/api/users \
+  -H "x-web4j-token: $TOKEN" -H "x-web4j-csrf: $CSRF" \
+  -H 'Content-Type: application/json' -d '{"name":"张三"}'
 ```
 
-### 三者的差异
+**注意**：`GET` 不带 CSRF，`POST` / `PUT` / `DELETE` 必须带。
 
-**只有配置文件不同。**
+---
 
-```yaml
-# web4j-mvc-demo: 只引 web4j-spring-mvc-starter
-# web4j-security-demo: 只引 web4j-spring-security-starter
-# web4j-shiro-demo: 只引 web4j-spring-shiro-starter
+## sensitive4j-demo
+
+一条敏感数据从数据库到浏览器再回来的完整链路。
+
+**不需要装中间件**——用 SQLite 文件库，库就在项目目录下：
+
+```bash
+sqlite3 sensitive4j-demo/sensitive4j-demo.db "SELECT * FROM demo_user;"
 ```
 
-`web4j.access.permit-all` 这一份配置在三个应用里含义完全相同——starter 负责把它翻译成
-各自框架的语义：
+能看到 `name` / `mobile` / `id_card` 都是 `_st:` 开头的密文，而 `name_idx` 是盲索引 token。
 
-| | 访问规则 |
+### 三个前端页面
+
+同一个后端、同一份数据，三种前端环境：
+
+| 页面 | 环境 | 表单方案 |
+|---|---|---|
+| `/vanilla.html` | 原生 JS | `maskedField` 绑定输入框 |
+| `/vue.html` | Vue 3 | `SensitivePlugin` + `computed` |
+| `/react.html` | React 18 | `useSensitive` + `useMemo` |
+
+每个页面都内置了**实现代码的展示块**——点开就能看到这一页是怎么写的。
+
+三个页面做的事完全一样：拉数据 → 显示掩码 → 保存时未改字段回传原始信封。这是"后端能还原"的直接证据。
+
+### 最能说明问题的一个接口
+
+```bash
+curl -G --data-urlencode 'keyword=三丰' \
+  http://localhost:8080/api/users/fuzzy-search
+```
+
+```json
+{
+  "keyword": "三丰",
+  "tokens": [" O9w0EN9b "],
+  "byPlainIds": [],        ← 用明文查：0 条
+  "byIndexIds": [1]        ← 用盲索引 token 查：有结果
+}
+```
+
+同一个关键词，明文查不到、token 查得到——因为 `name` 列存密文，`name_idx` 列存 token。
+
+详细说明见 [sensitive4j-demo/README](sensitive4j-demo/README.md)。
+
+---
+
+## 文档
+
+| 文档 | 内容 |
 |---|---|
-| 基础认证 | `Web4jAuthFilter` 匹配路径 |
-| Spring Security | `authorizeHttpRequests(...).permitAll()` |
-| Shiro | `filterChainDefinitionMap` 里的 `anon` |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 三个示例的组织方式、为什么分开、依赖管理 |
 
-业务代码用 `Web4jSessionContext.require(request)` 取会话，三条路径都能拿到——
-这正是"换安全框架不用改业务代码"的意义。
+各示例的详细说明在各自的 README 里。
 
-### 配置里必须注意的
+---
 
-**`web4j.session.secret` 在这个 demo 里是硬编码的**，只为能直接跑起来。
-生产环境必须从环境变量或密钥管理注入。
+## License
 
-**Shiro 的 `filter-chain` 如果要写**，key 里有 `/` 和 `*`，property 语法要加方括号：
-
-```yaml
-web4j:
-  shiro:
-    filter-chain:
-      "[/admin/**]": roles[ADMIN]     # ✓
-      # /admin/**: roles[ADMIN]       # ✗ . 会被当层级分隔符
-```
+Apache License 2.0 — 见 [LICENSE](LICENSE)
