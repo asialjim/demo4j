@@ -54,44 +54,71 @@
 </head>
 <body>
 
-<h1>原生 JS<span class="env">maskedField</span></h1>
+<h1>原生 JS<span class="env">bindTemplates + 直接绑定</span></h1>
 <p class="sub"><a href="./index.html">← 返回</a></p>
 
 <div class="hint">
-  没有框架。每个敏感输入框用 <code>maskedField</code> 绑定一次：
-  它把掩码放进输入框，并记住原始信封。<br>
-  保存时 <code>field.value()</code> 自动处理——<b>没改返回信封，改了返回新值</b>。
-  输入框背景变黄表示该字段被改过。
+  没有框架。核心只有两条：<br>
+  <b>① 渲染</b>：<code>mask(user.mobile)</code> 把信封变成掩码段。<code>bindTemplates</code> 负责在文本节点里做这件事。<br>
+  <b>② 绑定</b>：input 只需保证用户输入写回 <code>user.mobile</code>。<br>
+  写回之后 <code>user.mobile</code> 就从信封变成了明文，再渲染就是用户输入的值——<b>不需要额外状态，不需要"改没改"的判断</b>。
 </div>
+
+<h2 style="font-size:1.1em;margin-top:32px">① 只读展示 · bindTemplates 模板渲染</h2>
+<p class="sub">
+  模板直接写在 HTML 里。<code>{{ '{{ user.name | mask }}' }}</code> 这种过滤器写法，
+  或者 <code>{{ '{{ mask(user.mobile) }}' }}</code> 函数写法，两种都支持。
+</p>
+<table>
+  <thead>
+    <tr><th style="width:50px">ID</th><th>姓名</th><th>手机号</th><th>身份证</th><th>昵称（未标注，明文）</th></tr>
+  </thead>
+  <tbody id="display"><tr><td colspan="5">加载中…</td></tr></tbody>
+</table>
+
+<h2 style="font-size:1.1em;margin-top:32px">② 可编辑表单 · 输入直接写回 user</h2>
+<p class="sub">输入框初始显示掩码。<b>输入即写回 <code>user.mobile</code></b>——信封被明文覆盖。背景变黄表示改过。</p>
 
 <table>
   <thead>
-    <tr><th style="width:50px">ID</th><th>姓名</th><th>手机号</th>
-        <th>身份证</th><th>昵称</th><th style="width:80px"></th></tr>
+    <tr>
+      <th style="width:50px">ID</th>
+      <th>姓名</th>
+      <th>手机号</th>
+      <th>身份证</th>
+      <th>昵称</th>
+      <th style="width:80px"></th>
+    </tr>
   </thead>
-  <tbody id="rows"><tr><td colspan="6">加载中…</td></tr></tbody>
+  <tbody id="rows">
+    <tr>
+      <td colspan="6">加载中…</td>
+    </tr>
+  </tbody>
 </table>
 
 <details class="snippet">
   <summary>这一页的实现代码（原生 JS）</summary>
-  <pre><code><span class="cmt">// 1. 引入</span>
-<span class="kw">import</span> { maskedField } <span class="kw">from</span> <span class="str">'/lib/sensitive4j/index.js'</span>;
+  <pre><code><span class="cmt">// ===== ① 只读展示：模板渲染 =====</span>
+<span class="kw">import</span> { bindTemplates, mask } <span class="kw">from</span> <span class="str">'/lib/sensitive4j/index.js'</span>;
 
-<span class="cmt">// 2. 每个敏感输入框绑定一次</span>
-<span class="cmt">//    它把掩码放进 input.value，同时记住原始 _mask 信封</span>
-<span class="kw">const</span> mobile = <span class="fn">maskedField</span>(
-  row.<span class="fn">querySelector</span>(<span class="str">'input[data-field="mobile"]'</span>),
-  user.mobile                          <span class="cmt">// 后端返回的信封</span>
-);
+&lt;td&gt;{{ user.mobile | mask }}&lt;/td&gt;       <span class="cmt">// 过滤器写法</span>
+&lt;td&gt;{{ mask(user.idCard) }}&lt;/td&gt;       <span class="cmt">// 函数写法</span>
 
-<span class="cmt">// 3. 保存时取值</span>
-<span class="cmt">//    没改 → 返回原始信封（后端解密还原，字段不变）</span>
-<span class="cmt">//    改了 → 返回用户输入的新值（后端按新值更新）</span>
-<span class="kw">const</span> payload = { ...user, mobile: mobile.<span class="fn">value</span>() };
+<span class="fn">bindTemplates</span>(row, { user });
 
-<span class="cmt">// 4. 视觉反馈：改过的输入框变黄</span>
+<span class="cmt">// ===== ② 可编辑表单：值直接写回 user =====</span>
+<span class="kw">const</span> initial = <span class="fn">mask</span>(user.mobile);      <span class="cmt">// 信封 → 掩码，用作初始显示</span>
+input.value = initial;
 input.<span class="fn">addEventListener</span>(<span class="str">'input'</span>, () =&gt; {
-  input.classList.<span class="fn">toggle</span>(<span class="str">'dirty'</span>, mobile.dirty);
+  user.mobile = input.value;              <span class="cmt">// 写回：信封被明文覆盖</span>
+  input.classList.<span class="fn">toggle</span>(<span class="str">'dirty'</span>, input.value !== initial);
+});
+
+<span class="cmt">// ===== ③ 提交：直接用 user =====</span>
+<span class="kw">await</span> <span class="fn">fetch</span>(<span class="str">`/api/users/${user.id}`</span>, {
+  method: <span class="str">'PUT'</span>,
+  body: JSON.<span class="fn">stringify</span>(user)            <span class="cmt">// 没改是信封，改了是明文，后端都认</span>
 });</code></pre>
 </details>
 
@@ -100,14 +127,11 @@ input.<span class="fn">addEventListener</span>(<span class="str">'input'</span>,
 <pre id="raw"></pre>
 
 <script type="module">
-  import { maskedField } from '/lib/sensitive4j/index.js';
+  import { bindTemplates, mask } from '/lib/sensitive4j/index.js';
 
   const FIELDS = ['name', 'mobile', 'idCard', 'nickname'];
 
   let users = [];
-
-  // 每行的绑定，key 是 id
-  const bindings = new Map();
 
   async function load() {
     users = await fetch('/api/users').then(r => r.json());
@@ -118,8 +142,41 @@ input.<span class="fn">addEventListener</span>(<span class="str">'input'</span>,
   }
 
   function render() {
+    renderDisplay();
+    renderForm();
+  }
+
+  /**
+   * 只读展示：模板写在 HTML 文本节点里，bindTemplates 负责求值。
+   *
+   * 作用域是每行一个 { user }，所以逐行调用——一次传给一个 user 才对。
+   */
+  function renderDisplay() {
+    const tbody = document.querySelector('#display');
+
+    if (!users.length) {
+      tbody.innerHTML = '<tr><td colspan="5">暂无数据</td></tr>';
+      return;
+    }
+
+    // 过滤器写法 { { user.x | mask } }，函数写法 { { mask(user.x) } }，两种都支持。
+    // 注意：这里的 {{ }} 是普通字符串，不是 JS 模板插值——${...} 才是。
+    tbody.innerHTML = users.map(u => `
+      <tr>
+        <td>${u.id}</td>
+        <td>{{ user.name | mask }}</td>
+        <td>{{ mask(user.mobile) }}</td>
+        <td>{{ user.idCard | mask }}</td>
+        <td>{{ user.nickname }}</td>
+      </tr>
+    `).join('');
+
+    // 每行作用域不同，逐行绑定
+    users.forEach((user, i) => bindTemplates(tbody.children[i], { user }));
+  }
+
+  function renderForm() {
     const tbody = document.querySelector('#rows');
-    bindings.clear();
 
     if (!users.length) {
       tbody.innerHTML = '<tr><td colspan="6">暂无数据，刷新首页会灌演示数据</td></tr>';
@@ -136,21 +193,20 @@ input.<span class="fn">addEventListener</span>(<span class="str">'input'</span>,
 
     for (const user of users) {
       const row = tbody.querySelector(`tr[data-id="${user.id}"]`);
-      const fields = {};
 
       for (const name of FIELDS) {
         const input = row.querySelector(`input[data-field="${name}"]`);
 
-        // 核心：一次绑定，输入框显示掩码，原始信封被记住
-        fields[name] = maskedField(input, user[name]);
+        // 初始显示：信封 → 掩码
+        const initial = mask(user[name]);
+        input.value = initial ?? '';
 
-        // 改过就高亮，纯视觉反馈
+        // 用户输入直接写回 user —— 信封被明文覆盖，就这么简单
         input.addEventListener('input', () => {
-          input.classList.toggle('dirty', fields[name].dirty);
+          user[name] = input.value;
+          input.classList.toggle('dirty', input.value !== initial);
         });
       }
-
-      bindings.set(user.id, fields);
     }
 
     tbody.querySelectorAll('button[data-save]').forEach(btn => {
@@ -158,20 +214,19 @@ input.<span class="fn">addEventListener</span>(<span class="str">'input'</span>,
     });
   }
 
+  /**
+   * 保存一行。
+   *
+   * 不需要任何"改没改"的判断——用户没碰的字段还是信封，改过的已经是明文，
+   * 后端两种都收：信封解密还原，明文直接解析。
+   */
   async function save(id) {
-    const original = users.find(u => u.id === id);
-    const fields = bindings.get(id);
-
-    // 每一行都从原始对象出发，只覆盖绑定里算出的值
-    const payload = { ...original };
-
-    for (const name of FIELDS)
-      payload[name] = fields[name].value();
+    const user = users.find(u => u.id === id);
 
     const res = await fetch(`/api/users/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(user)
     });
 
     if (!res.ok) {

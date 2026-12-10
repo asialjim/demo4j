@@ -68,50 +68,27 @@
 
   // 这个适配模块 import 的是 'react'，由上面的 importmap 解析
   const { SensitiveText, useSensitive } = await import('/lib/sensitive4j/adapters/react.js');
+  const { isEnvelope } = await import('/lib/sensitive4j/index.js');
 
   const FIELDS = ['name', 'mobile', 'idCard', 'nickname'];
   const LABELS = { name: '姓名', mobile: '手机号', idCard: '身份证', nickname: '昵称' };
 
   const h = React.createElement;
 
-  function UserRow({ user, onSaved }) {
+  function UserRow({ user, onSaved, onEdit }) {
     const { mask } = useSensitive();
 
-    // 展示值：信封 → 掩码。后端换掩码规则时这里自动跟着变
-    const display = useMemo(() => {
-      const result = {};
-      for (const name of FIELDS)
-        result[name] = mask(user[name]) ?? '';
-      return result;
-    }, [user, mask]);
-
-    const [inputs, setInputs] = useState(display);
-
-    // 保存后 user 变了，输入框要跟着重置
-    useEffect(() => setInputs(display), [display]);
-
     /**
-     * 提交值：没改返回原始信封，改了返回新值。
-     *
-     * 这就是 useMemo 的意义——不用在 save 里手写 if 比较
+     * 值不再是信封，说明用户改过——只用于高亮。
+     * 保存时不需要它：user[name] 是信封还是明文，后端都认。
      */
-    const payload = useMemo(() => {
-      const result = { ...user };
-      for (const name of FIELDS)
-        result[name] = inputs[name] === display[name] ? user[name] : inputs[name];
-      return result;
-    }, [user, inputs, display]);
-
-    const isDirty = useCallback(
-      name => inputs[name] !== display[name],
-      [inputs, display]
-    );
+    const isDirty = useCallback(name => !isEnvelope(user[name]), [user]);
 
     async function save() {
       const res = await fetch(`/api/users/${user.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(user)          // 不需要任何对比
       });
 
       if (!res.ok) {
@@ -127,8 +104,10 @@
       ...FIELDS.map(name => h('td', { key: name },
         h('input', {
           className: isDirty(name) ? 'dirty' : '',
-          value: inputs[name],
-          onChange: e => setInputs(prev => ({ ...prev, [name]: e.target.value }))
+          // 渲染：信封 → 掩码；用户改过后是明文，mask 原样返回
+          value: mask(user[name]) ?? '',
+          // 绑定：输入直接写回 user[name]
+          onChange: e => onEdit(user.id, name, e.target.value)
         })
       )),
       h('td', null, h('button', { onClick: save }, '保存'))
@@ -142,18 +121,58 @@
       setUsers(await fetch('/api/users').then(r => r.json()));
     }, []);
 
+    /**
+     * 写回：直接把用户输入塞进 user[name]。
+     *
+     * 写完之后 user[name] 从信封变成明文，渲染时 mask() 原样返回，
+     * 输入框自然显示用户输入的值。
+     */
+    const onEdit = useCallback((id, name, value) => {
+      setUsers(prev => prev.map(u =>
+        u.id === id ? { ...u, [name]: value } : u
+      ));
+    }, []);
+
     useEffect(() => { load(); }, [load]);
 
     return h('div', null,
-      h('h1', null, 'React 18', h('span', { className: 'env' }, 'SensitiveText + useMemo')),
+      h('h1', null, 'React 18', h('span', { className: 'env' }, 'SensitiveText + 直接绑定')),
       h('p', { className: 'sub' }, h('a', { href: './index.html' }, '← 返回')),
 
       h('div', { className: 'hint' },
-        '用 ', h('code', null, 'useSensitive()'), ' 拿 ', h('code', null, 'mask'),
-        '，', h('code', null, 'useMemo'), ' 派生提交值：',
-        h('b', null, '没改就是信封，改了就是新值'), '。',
-        '输入框背景变黄表示该字段被改过。'),
+        '只读展示用 ', h('code', null, '<SensitiveText value={...} />'), '；',
+        '输入框用 ', h('code', null, 'value={mask(user[name])}'),
+        ' 显示、', h('code', null, 'onChange'), ' 写回 ',
+        h('code', null, 'user[name]'), '。写回后值变成明文，',
+        h('b', null, '再渲染就是用户输入的内容'), '——不需要额外状态。'),
 
+      h('h2', { style: { fontSize: '1.1em', marginTop: 32 } }, '① 只读展示 · SensitiveText 组件'),
+      h('p', { className: 'sub' }, '组件内部调 mask，解包信封取掩码段。'),
+      h('table', null,
+        h('thead', null,
+          h('tr', null,
+            h('th', { style: { width: 50 } }, 'ID'),
+            h('th', null, '姓名'),
+            h('th', null, '手机号'),
+            h('th', null, '身份证'),
+            h('th', null, '昵称（未标注，明文）')
+          )
+        ),
+        h('tbody', null,
+          users.length === 0
+            ? h('tr', null, h('td', { colSpan: 5 }, '加载中…'))
+            : users.map(u => h('tr', { key: u.id },
+                h('td', null, u.id),
+                h('td', null, h(SensitiveText, { value: u.name })),
+                h('td', null, h(SensitiveText, { value: u.mobile })),
+                h('td', null, h(SensitiveText, { value: u.idCard })),
+                h('td', null, u.nickname)
+              ))
+        )
+      ),
+
+      h('h2', { style: { fontSize: '1.1em', marginTop: 32 } }, '② 可编辑表单 · 输入直接写回 user'),
+      h('p', { className: 'sub' }, '输入框初始显示掩码。输入即写回 user[name]——信封被明文覆盖。背景变黄表示改过。'),
       h('table', null,
         h('thead', null,
           h('tr', null,
@@ -165,50 +184,36 @@
         h('tbody', null,
           users.length === 0
             ? h('tr', null, h('td', { colSpan: 6 }, '加载中…'))
-            : users.map(u => h(UserRow, { key: u.id, user: u, onSaved: load }))
+            : users.map(u => h(UserRow, { key: u.id, user: u, onSaved: load, onEdit }))
         )
       ),
 
       h('details', { className: 'snippet' },
         h('summary', null, '这一页的实现代码（React 18）'),
         h('pre', null, h('code', null,
-`// ========== Hook 方式 ==========
-import { useSensitive } from '/lib/sensitive4j/adapters/react.js';
+`// ========== ① 只读展示：组件 ==========
+import { SensitiveText } from '/lib/sensitive4j/adapters/react.js';
 
-function UserRow({ user, onSaved }) {
+<tr>
+  <td>{user.id}</td>
+  <td><SensitiveText value={user.name} /></td>
+  <td><SensitiveText value={user.mobile} /></td>
+  <td><SensitiveText value={user.idCard} /></td>
+  <td>{user.nickname}</td>
+</tr>
+
+// ========== ② 可编辑表单：value 渲染，onChange 写回 ==========
+import { useSensitive } from '/lib/sensitive4j/adapters/react.js';
+import { isEnvelope } from '/lib/sensitive4j/index.js';
+
+function UserRow({ user, onSaved, onEdit }) {
   const { mask } = useSensitive();
 
-  // 展示值：信封 → 掩码
-  const display = useMemo(() => {
-    const r = {};
-    for (const name of FIELDS) r[name] = mask(user[name]) ?? '';
-    return r;
-  }, [user, mask]);
-
-  const [inputs, setInputs] = useState(display);
-  useEffect(() => setInputs(display), [display]);
-
-  // 提交值：没改返回信封，改了返回新值
-  const payload = useMemo(() => {
-    const r = { ...user };
-    for (const name of FIELDS)
-      r[name] = inputs[name] === display[name] ? user[name] : inputs[name];
-    return r;
-  }, [user, inputs, display]);
-
+  // 只用于高亮：值不再是信封，说明改过
   const isDirty = useCallback(
-    name => inputs[name] !== display[name],
-    [inputs, display]
+    name => !isEnvelope(user[name]),
+    [user]
   );
-
-  async function save() {
-    await fetch(\`/api/users/\${user.id}\`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    onSaved();
-  }
 
   return (
     <tr>
@@ -216,20 +221,28 @@ function UserRow({ user, onSaved }) {
         <td key={name}>
           <input
             className={isDirty(name) ? 'dirty' : ''}
-            value={inputs[name]}
-            onChange={e => setInputs(p => ({ ...p, [name]: e.target.value }))}
+            value={mask(user[name]) ?? ''}
+            onChange={e => onEdit(user.id, name, e.target.value)}
           />
         </td>
       ))}
-      <td><button onClick={save}>保存</button></td>
+      <td><button onClick={onSaved}>保存</button></td>
     </tr>
   );
 }
 
-// ========== 组件方式（只读展示）==========
-import { SensitiveText } from '/lib/sensitive4j/adapters/react.js';
+// ========== ③ 写回：直接改 user[name] ==========
+const onEdit = useCallback((id, name, value) => {
+  setUsers(prev => prev.map(u =>
+    u.id === id ? { ...u, [name]: value } : u
+  ));
+}, []);
 
-<span>手机号：<SensitiveText value={user.mobile} /></span>`
+// ========== ④ 提交：直接用 user，无对比 ==========
+await fetch(\`/api/users/\${user.id}\`, {
+  method: 'PUT',
+  body: JSON.stringify(user)      // 没改是信封，改了是明文，后端都认
+});`
         ))
       ),
 

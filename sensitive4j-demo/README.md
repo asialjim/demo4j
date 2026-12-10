@@ -54,22 +54,56 @@ java -jar target/sensitive4j-demo-1.0.0-SNAPSHOT.jar
 | `/vue.html` | Vue 3 | `SensitivePlugin` + `computed` |
 | `/react.html` | React 18 | `useSensitive` + `useMemo` |
 
+### 前端核心逻辑只有两条
+
+```text
+① 渲染   mask(user.mobile)         信封 → 掩码段
+② 绑定   用户输入写回 user.mobile   信封被明文覆盖
+```
+
+**不需要额外状态，不需要判断"改没改"。** 因为：
+
+```text
+用户没碰    user.mobile 还是信封   → 渲染出 138****5678 → 提交信封 → 后端解密还原
+用户改过    user.mobile 是明文     → 渲染出用户输入的值   → 提交明文 → 后端直接解析
+```
+
+后端 `SensitiveDeserializer` 三态兼容：
+
+| 收到 | 行为 |
+|---|---|
+| `_mask\|MODERN\|...` 信封 | 解密还原 |
+| `13900001111` 明文 | 原样接收，不解密 |
+| `138****5678` 掩码 | 按 `@Masked` 策略：`NULL`（默认置空）/ `REJECT`（抛错）/ `KEEP` |
+
+### 两种场景的写法
+
+| 场景 | 原生 JS | Vue 3 | React 18 |
+|---|---|---|---|
+| 只读展示 | `bindTemplates` + `{{ x \| mask }}` | `{{ $mask(x) }}` | `<SensitiveText value={x} />` |
+| 可编辑输入 | `input.value = mask(x)` + `oninput` 写回 | `:value="$mask(x)"` + `@input` | `value={mask(x)}` + `onChange` |
+| 提交 | `JSON.stringify(user)` | 同左 | 同左 |
+
+**为什么只读用 `bindTemplates` 而输入用 `:value`**：`bindTemplates` 只遍历文本节点（`SHOW_TEXT`），管不到 `input.value` 属性。Vue/React 的绑定语法没有这个限制，所以两者都能用。
+
+### 模板写法对照
+
+```text
+原生 JS   {{ user.name | mask }}        过滤器
+          {{ mask(user.mobile) }}       函数调用
+Vue 3     {{ $mask(user.mobile) }}      Vue 3 移除了过滤器，只能方法调用
+Vue 2     {{ user.mobile | mask }}      由 installVue2(Vue) 注册过滤器
+React     <SensitiveText value={x} />   组件内部调 mask
+```
+
 三个页面做的事完全一样：
 
 1. 从 `/api/users` 拉数据
-2. 敏感字段显示成 `138****5678`
-3. 点保存时**没改的字段回传原始信封**，改过的回传新值
-4. 保存后刷新，只有改过的字段变了
+2. 敏感字段渲染成 `138****5678`
+3. 用户编辑时，输入直接写回 `user.field`
+4. 提交时把整个 `user` 发回去——没改的字段仍是信封，改了的是明文
 
-输入框背景变黄表示该字段被改过——这是三个页面共有的视觉提示。
-
-三者的技术选择对比见 [sensitive4j-js 的文档](../../sensitive4j/sensitive4j-js/docs/)，表单处理的差异在这里：
-
-| 环境 | 判断"改没改" |
-|---|---|
-| 原生 JS | `maskedField(input, envelope).value()` |
-| Vue 3 | `computed(() => input === display ? original : input)` |
-| React 18 | `useMemo(() => input === display ? original : input, [...])` |
+输入框背景变黄表示该字段被改过（判断依据：值不再是 `_mask` 信封）。这纯属视觉反馈，与提交逻辑无关。
 
 ## 看什么
 

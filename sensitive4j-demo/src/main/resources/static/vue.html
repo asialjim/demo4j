@@ -53,7 +53,7 @@
 <body>
 
 <div id="app">
-  <h1>Vue 3<span class="env">SensitivePlugin + computed</span></h1>
+  <h1>Vue 3<span class="env">$mask 渲染 + 直接绑定</span></h1>
   <p class="sub"><a href="./index.html">← 返回</a></p>
 
   <!--
@@ -61,11 +61,37 @@
     不加的话 Vue 会把它当模板编译，而 user 在 setup() 里不存在，直接抛错、整页白屏。
   -->
   <div class="hint" v-pre>
-    用 <code>SensitivePlugin</code> 注册后，模板里直接写 <code>{{ $mask(user.mobile) }}</code>。<br>
-    表单用两个 <code>computed</code> 派生：<code>mobileDisplay</code> 给输入框显示，
-    <code>mobilePayload</code> 给提交——<b>没改就是信封，改了就是新值</b>。
+    <code>SensitivePlugin</code> 注册后，模板里直接写 <code>{{ $mask(user.mobile) }}</code>。<br>
+    输入框用 <code>:value="$mask(user.mobile)"</code> 显示，<code>@input</code> 把输入写回
+    <code>user.mobile</code>。<br>
+    写回后 <code>user.mobile</code> 从信封变成明文，再渲染就是用户输入的值——
+    <b>不需要额外状态，不需要判断"改没改"</b>。
   </div>
 
+  <h2 style="font-size:1.1em;margin-top:32px">① 只读展示 · 模板里直接调 $mask</h2>
+  <p class="sub">
+    不需要 setup 里包装，Vue 插件已经全局注册了 <code>$mask</code>。
+    <b>Vue 3 用 <code>{{ '$mask(...)' }}</code> 方法调用</b>（Vue 3 移除了过滤器）；
+    <b>Vue 2 用 <code>{{ '... | mask' }}</code> 过滤器链</b>，由 <code>installVue2(Vue)</code> 注册。
+  </p>
+  <table>
+    <thead>
+      <tr><th style="width:50px">ID</th><th>姓名</th><th>手机号</th>
+          <th>身份证</th><th>昵称（未标注，明文）</th></tr>
+    </thead>
+    <tbody>
+      <tr v-for="user in users" :key="user.id">
+        <td>{{ user.id }}</td>
+        <td>{{ $mask(user.name) }}</td>
+        <td>{{ $mask(user.mobile) }}</td>
+        <td>{{ $mask(user.idCard) }}</td>
+        <td>{{ user.nickname }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 style="font-size:1.1em;margin-top:32px">② 可编辑表单 · 输入直接写回 user</h2>
+  <p class="sub">输入框初始显示掩码。<b>输入即写回 <code>user[name]</code></b>——信封被明文覆盖。背景变黄表示改过。</p>
   <table>
     <thead>
       <tr><th style="width:50px">ID</th><th>姓名</th><th>手机号</th>
@@ -76,8 +102,9 @@
         <td>{{ user.id }}</td>
         <td v-for="name in fields" :key="name">
           <input
-            :class="{ dirty: isDirty(user.id, name) }"
-            v-model="inputs[user.id][name]"
+            :class="{ dirty: isDirty(user, name) }"
+            :value="$mask(user[name])"
+            @input="user[name] = $event.target.value"
           />
         </td>
         <td><button @click="save(user.id)">保存</button></td>
@@ -87,51 +114,51 @@
 
   <details class="snippet" v-pre>
     <summary>这一页的实现代码（Vue 3）</summary>
-    <pre><code>&lt;!-- ========== 模板（this page） ========== --&gt;
+    <pre><code>&lt;!-- ===== ① 只读展示：模板里直接调 $mask ===== --&gt;
 &lt;tr v-for="user in users" :key="user.id"&gt;
   &lt;td&gt;{{ user.id }}&lt;/td&gt;
-  &lt;td v-for="name in fields" :key="name"&gt;
-    &lt;input :class="{ dirty: isDirty(user.id, name) }"
-           v-model="inputs[user.id][name]" /&gt;
-  &lt;/td&gt;
-  &lt;td&gt;&lt;button @click="save(user.id)"&gt;保存&lt;/button&gt;&lt;/td&gt;
+  &lt;td&gt;{{ $mask(user.name) }}&lt;/td&gt;
+  &lt;td&gt;{{ $mask(user.mobile) }}&lt;/td&gt;
+  &lt;td&gt;{{ $mask(user.idCard) }}&lt;/td&gt;
+  &lt;td&gt;{{ user.nickname }}&lt;/td&gt;
 &lt;/tr&gt;
 
-&lt;!-- ========== 脚本 ========== --&gt;
-import { computed, reactive, ref } from 'vue';
-import { SensitivePlugin, useSensitive }
-  from '/lib/sensitive4j/adapters/vue.js';
+&lt;!-- ===== ② 可编辑表单：:value 显示，@input 写回 ===== --&gt;
+&lt;input :value="$mask(user[name])"
+       @input="user[name] = $event.target.value" /&gt;
+
+&lt;!-- ===== ③ 提交：直接用 user ===== --&gt;
+await fetch(`/api/users/${user.id}`, {
+  method: 'PUT',
+  body: JSON.stringify(user)      // 没改是信封，改了是明文，后端都认
+});
+
+&lt;!-- ==== 脚本 ==== --&gt;
+import { SensitivePlugin } from '/lib/sensitive4j/adapters/vue.js';
+import { isEnvelope } from '/lib/sensitive4j/index.js';
 
 createApp({ setup() {
-  // 库提供的组合式函数，直接拿 mask
-  const { mask } = useSensitive();
-
-  const users  = ref([]);
-  const inputs = reactive({});          // inputs[id][field]
-
-  // 展示值：信封 → 掩码。后端换掩码规则时这里跟着变
-  const display = (user, name) =&gt; mask(user[name]) ?? '';
-
-  // 提交值：没改返回信封，改了返回新值
-  function payloadOf(user, name) {
-    const current = inputs[user.id][name];
-    return current === display(user, name) ? user[name] : current;
-  }
+  const users = ref([]);
+  const fields = ['name', 'mobile', 'idCard', 'nickname'];
 
   async function load() {
-    const data = await fetch('/api/users').then(r =&gt; r.json());
-
-    // 先铺 inputs 再赋 users——反过来模板里
-    // v-model="inputs[user.id][name]" 会在 undefined 上取属性
-    for (const u of data) {
-      inputs[u.id] = {};
-      for (const n of FIELDS) inputs[u.id][n] = display(u, n);
-    }
-
-    users.value = data;
+    users.value = await fetch('/api/users').then(r =&gt; r.json());
   }
 
-  return { users, inputs, fields: FIELDS, isDirty, save, raw };
+  async function save(id) {
+    const user = users.value.find(u =&gt; u.id === id);
+    await fetch(`/api/users/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(user)     // 不需要任何"改没改"的判断
+    });
+    await load();
+  }
+
+  // 只用于高亮：值不再是信封，说明改过
+  const isDirty = (user, name) =&gt; !isEnvelope(user[name]);
+
+  return { users, fields, isDirty, save, raw };
 }})
 .use(SensitivePlugin)      // 注册 $mask
 .mount('#app');</code></pre>
@@ -161,69 +188,38 @@ createApp({ setup() {
   }, { once: true });
 
   import { createApp, computed, onMounted, reactive, ref } from 'vue';
-  import { SensitivePlugin, useSensitive } from '/lib/sensitive4j/adapters/vue.js';
+  import { SensitivePlugin } from '/lib/sensitive4j/adapters/vue.js';
+  import { isEnvelope } from '/lib/sensitive4j/index.js';
 
   const FIELDS = ['name', 'mobile', 'idCard', 'nickname'];
 
   createApp({
     setup() {
-      // 库提供的组合式函数，直接拿 mask
-      const { mask } = useSensitive();
-
       const users = ref([]);
-      // 每个用户一组输入框的值：inputs[id][field]
-      const inputs = reactive({});
+      const fields = FIELDS;
 
       const raw = computed(() => JSON.stringify(users.value, null, 2));
 
-      const fields = FIELDS;
-
-      // 展示值：信封 → 掩码。后端换掩码规则时这里自动跟着变
-      function display(user, name) {
-        return mask(user[name]) ?? '';
-      }
-
-      function isDirty(id, name) {
-        const user = users.value.find(u => u.id === id);
-        return inputs[id] && user && inputs[id][name] !== display(user, name);
-      }
-
       /**
-       * 提交值：没改返回原始信封，改了返回新值。
+       * 只用于高亮：值不再是信封，说明用户改过。
        *
-       * 这就是 computed 的意义——不用在 save 里手写 if 比较
+       * 保存时完全不需要它——user[name] 是信封还是明文，后端都认。
        */
-      function payloadOf(user, name) {
-        const current = inputs[user.id][name];
-        return current === display(user, name) ? user[name] : current;
+      function isDirty(user, name) {
+        return !isEnvelope(user[name]);
       }
 
       async function load() {
-        const data = await fetch('/api/users').then(r => r.json());
-
-        // 先把 inputs 铺好，再赋 users。
-        // 反过来会炸：users.value 赋值触发渲染，那时 inputs[user.id] 还是 undefined，
-        // 模板里的 v-model="inputs[user.id][name]" 会在 undefined 上取属性
-        for (const user of data) {
-          inputs[user.id] = {};
-          for (const name of FIELDS)
-            inputs[user.id][name] = display(user, name);
-        }
-
-        users.value = data;
+        users.value = await fetch('/api/users').then(r => r.json());
       }
 
       async function save(id) {
         const user = users.value.find(u => u.id === id);
-        const payload = { ...user };
-
-        for (const name of FIELDS)
-          payload[name] = payloadOf(user, name);
 
         const res = await fetch(`/api/users/${id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(user)
         });
 
         if (!res.ok) {
@@ -236,7 +232,7 @@ createApp({ setup() {
 
       onMounted(load);
 
-      return { users, inputs, raw, fields, isDirty, save };
+      return { users, raw, fields, isDirty, save };
     }
   })
   .use(SensitivePlugin)

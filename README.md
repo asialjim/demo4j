@@ -139,13 +139,17 @@ sqlite3 sensitive4j-demo/sensitive4j-demo.db "SELECT * FROM demo_user;"
 
 同一个后端、同一份数据，三种前端环境：
 
-| 页面 | 环境 | 表单方案 |
-|---|---|---|
-| `/vanilla.html` | 原生 JS | `maskedField` 绑定输入框 |
-| `/vue.html` | Vue 3 | `SensitivePlugin` + `computed` |
-| `/react.html` | React 18 | `useSensitive` + `useMemo` |
+| 页面 | 环境 | 只读展示 | 可编辑输入 |
+|---|---|---|---|
+| `/vanilla.html` | 原生 JS | `bindTemplates` + `{{ x \| mask }}` | `input.value = mask(x)` + `oninput` |
+| `/vue.html` | Vue 3 | `{{ $mask(x) }}` | `:value="$mask(x)"` + `@input` |
+| `/react.html` | React 18 | `<SensitiveText value={x} />` | `value={mask(x)}` + `onChange` |
 
-每个页面都内置了**实现代码的展示块**——点开就能看到这一页是怎么写的。
+**前端只有两条逻辑**：渲染（信封 → 掩码）、绑定（输入写回 `user.field`）。
+
+写回后 `user.field` 从信封变成明文，再渲染就是用户输入的值。**没有额外状态，没有"改没改"的判断**——提交时整个 `user` 发回去，后端信封和明文都能收。
+
+每个页面还内置了**实现代码的展示块**——点开就能看到这一页是怎么写的。
 
 三个页面做的事完全一样：拉数据 → 显示掩码 → 保存时未改字段回传原始信封。这是"后端能还原"的直接证据。
 
