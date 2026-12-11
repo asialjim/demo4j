@@ -21,7 +21,7 @@ import com.asialjim.demo4j.usercenter.service.UserService;
 import com.asialjim.demo4j.usercenter.support.PasswordHasher;
 import com.asialjim.standard4j.exception.SimpleResCode;
 import com.asialjim.standard4j.result.Result;
-import com.asialjim.web4j.mvc.config.Web4jProperties;
+import com.asialjim.web4j.Web4jProperties;
 import com.asialjim.web4j.mvc.credential.Web4jSessionContext;
 import com.asialjim.web4j.session.SessionToken;
 import com.asialjim.web4j.session.Web4jAuthenticator;

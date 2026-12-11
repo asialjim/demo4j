@@ -15,7 +15,7 @@
  */
 package com.asialjim.demo4j.usercenter.config;
 
-import com.asialjim.web4j.mvc.config.Web4jProperties;
+import com.asialjim.web4j.Web4jProperties;
 import com.asialjim.web4j.session.SessionStore;
 import com.asialjim.web4j.session.Web4jAuthenticator;
 import com.asialjim.web4j.session.Web4jSession;
